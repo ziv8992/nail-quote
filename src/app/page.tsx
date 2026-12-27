@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
+import { cn } from "cn";
 import { SampleNailsImage } from "@/components/sample-nails-image";
 import {
   AVERAGE_TIME_LABEL,
@@ -35,7 +36,7 @@ export default function Home() {
           מעלים תמונת השראה, מאשרים מה זוהה בעיצוב, ומקבלים זמן משוער ומחיר מומלץ לפי המחירון שלך.
         </p>
         <div className="mt-6 flex items-center gap-4">
-          <Link href="/signup" className={buttonVariants({ className: "h-11 px-6 text-base" })}>
+          <Link href="/signup" className={cn(buttonVariants(), "h-11 px-6 text-base")}>
             להרשמה
           </Link>
           <Link href="/login" className="text-sm text-muted-foreground hover:text-foreground">

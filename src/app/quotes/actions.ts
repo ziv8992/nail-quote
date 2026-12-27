@@ -2,10 +2,12 @@
 
 import { DetectionError, detectComponents, GEMINI_MODEL } from "@/lib/gemini";
 import { BUILD_LENGTHS, DETECTABLE, type DetectedItem } from "@/lib/items";
+import { averageMinutes, calculateQuote, type PriceItem, type QuoteResult } from "@/lib/pricing";
 import { createClient, getUserId } from "@/lib/supabase/server";
 
 const BASE_KEYS = new Set<string>(["gel_polish", "gel_fill", ...Object.keys(BUILD_LENGTHS)]);
 const MAX_BYTES = 5 * 1024 * 1024;
+const MIME: Record<string, string> = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" };
 
 const AI_ERRORS: Record<DetectionError["kind"], string> = {
   timeout: "הזיהוי לקח יותר מדי זמן ולא הסתיים.",
@@ -19,7 +21,7 @@ export type DetectResult =
   | { ok: false; error: string; aiFailed: boolean };
 
 function validPath(userId: string, imagePath: string) {
-  return new RegExp(`^${userId}/[0-9a-f-]{36}\\.jpg$`).test(imagePath);
+  return new RegExp(`^${userId}/[0-9a-f-]{36}\\.(jpg|png|webp)$`).test(imagePath);
 }
 
 async function openQuote(imagePath: string, aiDetected: Record<string, unknown>) {
@@ -48,7 +50,7 @@ export async function detect(imagePath: string): Promise<DetectResult> {
   const started = Date.now();
   let result: Awaited<ReturnType<typeof detectComponents>>;
   try {
-    result = await detectComponents(Buffer.from(await blob.arrayBuffer()), "image/jpeg");
+    result = await detectComponents(Buffer.from(await blob.arrayBuffer()), MIME[imagePath.split(".").pop()!]);
   } catch (e) {
     const kind = e instanceof DetectionError ? e.kind : "error";
     console.error(`Gemini detection failed (${GEMINI_MODEL}, ${kind}, ${Date.now() - started}ms):`, e);
@@ -70,14 +72,22 @@ export async function openManual(imagePath: string): Promise<DetectResult> {
   return { ok: true, quoteId, items: [] };
 }
 
-export type SaveResult = { ok: true } | { ok: false; error: string };
+/** A confirmed component she still has to fill in before the quote can be calculated. */
+export type MissingValue = { item_key: string; name: string; perNail: boolean; needPrice: boolean; needMinutes: boolean };
 
-/** Saves what the tech confirmed. */
+export type Priced = Extract<QuoteResult, { ok: true }>;
+
+export type PriceOutcome =
+  | { ok: true; quote: Priced }
+  | { ok: false; missing: MissingValue[] }
+  | { ok: false; error: string };
+
+/** Saves what the tech confirmed, then calculates the quote. */
 export async function saveConfirmation(
   quoteId: number,
   treatment: string,
   items: { item_key: string; count: number }[],
-): Promise<SaveResult> {
+): Promise<PriceOutcome> {
   const userId = await getUserId();
   if (!userId) return { ok: false, error: "צריך להתחבר מחדש." };
   if (!BASE_KEYS.has(treatment)) return { ok: false, error: "צריך לבחור סוג טיפול." };
@@ -100,5 +110,94 @@ export async function saveConfirmation(
     .eq("id", quoteId)
     .select("id");
   if (error || !data?.length) return { ok: false, error: "השמירה לא הצליחה. נסי שוב." };
-  return { ok: true };
+  return priceQuote(quoteId, []);
+}
+
+export type Entry = { item_key: string; price?: number; minutes?: number; saveToPriceList: boolean };
+
+/** Values she typed on the quote screen for missing prices/times; optionally kept in her price list. */
+export async function completeQuote(quoteId: number, entries: Entry[]): Promise<PriceOutcome> {
+  const userId = await getUserId();
+  if (!userId) return { ok: false, error: "צריך להתחבר מחדש." };
+  for (const e of entries) {
+    if (e.price !== undefined && !(Number.isFinite(e.price) && e.price >= 0 && e.price <= 100000)) {
+      return { ok: false, error: "מחיר צריך להיות מספר בין 0 ל-100,000." };
+    }
+    if (e.minutes !== undefined && !(Number.isInteger(e.minutes) && e.minutes >= 1 && e.minutes <= 600)) {
+      return { ok: false, error: "זמן צריך להיות מספר שלם של דקות, בין 1 ל-600." };
+    }
+  }
+  return priceQuote(quoteId, entries);
+}
+
+/**
+ * Builds the quote lines from the confirmed list, her price list and default_times, applies values she
+ * typed, and runs calculateQuote. When it can be calculated, saves estimated_minutes and price.
+ */
+async function priceQuote(quoteId: number, entries: Entry[]): Promise<PriceOutcome> {
+  const supabase = await createClient();
+  const { data: quote } = await supabase.from("quotes").select("corrected").eq("id", quoteId).single();
+  const corrected = quote?.corrected as { treatment: string; items: { item_key: string; count: number }[] } | null;
+  if (!corrected) return { ok: false, error: "ההצעה לא נמצאה. נסי שוב." };
+
+  const wanted = [{ item_key: corrected.treatment, count: 1 }, ...corrected.items];
+  const keys = wanted.map((w) => w.item_key);
+  const [{ data: prices, error: e1 }, { data: defaults, error: e2 }] = await Promise.all([
+    supabase.from("price_list").select("item_key, name_he, unit, price, minutes, not_offered").in("item_key", keys),
+    supabase.from("default_times").select("key, min_minutes, max_minutes").in("key", keys),
+  ]);
+  if (e1 || e2 || !prices) return { ok: false, error: "לא הצלחנו לטעון את המחירון. נסי שוב." };
+
+  const byKey = new Map(prices.map((p) => [p.item_key, p]));
+  const defaultByKey = new Map((defaults ?? []).map((d) => [d.key, averageMinutes(d.min_minutes, d.max_minutes)]));
+
+  for (const e of entries) {
+    const row = byKey.get(e.item_key);
+    if (!row || !keys.includes(e.item_key)) return { ok: false, error: "יש רכיב לא מוכר ברשימה." };
+    const values: { price?: number; minutes?: number } = {};
+    if (e.price !== undefined) values.price = e.price;
+    if (e.minutes !== undefined) values.minutes = e.minutes;
+    Object.assign(row, values);
+    if (e.saveToPriceList && Object.keys(values).length) {
+      const { error } = await supabase.from("price_list").update(values).eq("item_key", e.item_key);
+      if (error) return { ok: false, error: "השמירה במחירון לא הצליחה. נסי שוב." };
+    }
+  }
+
+  const lines = wanted.flatMap(({ item_key, count }) => {
+    const row = byKey.get(item_key);
+    if (!row) return [];
+    const item: PriceItem = {
+      name_he: row.name_he,
+      unit: row.unit,
+      price: row.price == null ? null : Number(row.price),
+      minutes: row.minutes,
+      not_offered: row.not_offered,
+      default_minutes: defaultByKey.get(item_key) ?? null,
+    };
+    return [{ item, count }];
+  });
+  if (lines.length !== wanted.length) return { ok: false, error: "חלק מהרכיבים לא נמצאו במחירון." };
+
+  const result = calculateQuote(lines);
+  if (!result.ok) {
+    const missing = wanted
+      .map(({ item_key }) => byKey.get(item_key)!)
+      .filter((row) => result.missingPrice.includes(row.name_he) || result.missingTime.includes(row.name_he))
+      .map((row) => ({
+        item_key: row.item_key,
+        name: row.name_he,
+        perNail: row.unit === "per_nail",
+        needPrice: result.missingPrice.includes(row.name_he),
+        needMinutes: result.missingTime.includes(row.name_he),
+      }));
+    return { ok: false, missing };
+  }
+
+  const { error } = await supabase
+    .from("quotes")
+    .update({ estimated_minutes: result.totalMinutes, price: result.totalPrice })
+    .eq("id", quoteId);
+  if (error) return { ok: false, error: "לא הצלחנו לשמור את ההצעה. נסי שוב." };
+  return { ok: true, quote: result };
 }

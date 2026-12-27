@@ -75,9 +75,10 @@ export function calculateQuote(lines: QuoteLine[]): QuoteResult {
 export function formatMinutes(total: number): string {
   const h = Math.floor(total / 60);
   const m = total % 60;
-  if (!h) return `${m} דק'`;
+  if (!h) return m === 1 ? "דקה" : `${m} דק'`;
   const hours = h === 1 ? "שעה" : h === 2 ? "שעתיים" : `${h} שעות`;
-  return m ? `${hours} ו-${m} דק'` : hours;
+  if (!m) return hours;
+  return m === 1 ? `${hours} ודקה` : `${hours} ו-${m} דק'`;
 }
 
 export function formatPrice(n: number): string {

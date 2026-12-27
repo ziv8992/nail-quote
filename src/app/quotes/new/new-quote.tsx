@@ -3,14 +3,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { cn } from "cn";
 import { BUILD_LENGTHS, DETECTABLE, TREATMENTS, treatmentKey, type BuildLength, type Treatment } from "@/lib/items";
 import { createClient } from "@/lib/supabase/client";
-import { detect, openManual, saveConfirmation, type DetectResult } from "../actions";
+import { QuoteResult } from "./quote-result";
+import { detect, openManual, saveConfirmation, type DetectResult, type PriceOutcome } from "../actions";
 
 export type Option = { key: string; name: string; perNail: boolean; notOffered: boolean };
 
 type Row = { item_key: string; count: number; checked: boolean; lowConfidence: boolean };
-type Step = "upload" | "working" | "failed" | "confirm" | "saved";
+type Step = "upload" | "working" | "failed" | "confirm" | "result";
 
 const WAIT_MESSAGES = [
   "מזהה את צורת הציפורן ואת האורך",
@@ -49,19 +51,29 @@ function Detecting({ preview }: { preview: string | null }) {
   );
 }
 
-const MAX_SIDE = 1600;
+const MAX_SIDE = 2048;
+const MAX_UPLOAD = 5 * 1024 * 1024; // the Storage bucket limit
+const ORIGINAL_OK: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
-/** Resizes in the browser to a JPEG of at most MAX_SIDE px (also turns HEIC/PNG into JPEG). */
-async function toJpeg(file: File): Promise<Blob> {
+/**
+ * The photo to send. A JPG/PNG/WebP under 5MB goes as is: re-encoding it changed what Gemini saw.
+ * Anything else (HEIC, a bigger file) becomes a JPEG of at most MAX_SIDE px at quality 0.92.
+ */
+async function prepareImage(file: File): Promise<{ blob: Blob; ext: string; type: string }> {
+  const ext = ORIGINAL_OK[file.type];
+  if (ext && file.size <= MAX_UPLOAD) return { blob: file, ext, type: file.type };
+
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(bitmap.width * scale);
   canvas.height = Math.round(bitmap.height * scale);
   canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob failed"))), "image/jpeg", 0.85),
+  const blob = await new Promise<Blob>((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob failed"))), "image/jpeg", 0.92),
   );
+  if (blob.size > MAX_UPLOAD) throw new Error("too big");
+  return { blob, ext: "jpg", type: "image/jpeg" };
 }
 
 export function NewQuote({ userId, options }: { userId: string; options: Option[] }) {
@@ -84,6 +96,7 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
   const [adding, setAdding] = useState("");
   const [path, setPath] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [outcome, setOutcome] = useState<PriceOutcome | null>(null);
 
   const base = treatment ? treatmentKey(treatment, length) : null;
 
@@ -119,11 +132,11 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
     let uploaded = path;
     if (!uploaded) {
       try {
-        const jpeg = await toJpeg(file);
-        uploaded = `${userId}/${crypto.randomUUID()}.jpg`;
+        const image = await prepareImage(file);
+        uploaded = `${userId}/${crypto.randomUUID()}.${image.ext}`;
         const { error: uploadError } = await createClient()
           .storage.from("inspiration")
-          .upload(uploaded, jpeg, { contentType: "image/jpeg" });
+          .upload(uploaded, image.blob, { contentType: image.type });
         if (uploadError) throw uploadError;
         setPath(uploaded);
       } catch {
@@ -163,6 +176,7 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
     setQuoteId(null);
     setRows([]);
     setPath(null);
+    setOutcome(null);
   }
 
   function addRow() {
@@ -178,11 +192,12 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
     const items = rows.filter((r) => r.checked).map((r) => ({ item_key: r.item_key, count: r.count }));
     const result = await saveConfirmation(quoteId, base, items);
     setSaving(false);
-    if (!result.ok) {
+    if (!result.ok && "error" in result) {
       setError(result.error);
       return;
     }
-    setStep("saved");
+    setOutcome(result);
+    setStep("result");
   }
 
   const addable = Object.keys(DETECTABLE).filter((k) => offered(k) && !rows.some((r) => r.item_key === k));
@@ -192,16 +207,8 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
       : TREATMENTS[treatment]
     : "";
 
-  if (step === "saved") {
-    return (
-      <div className="mt-8 rounded-xl border bg-card p-5">
-        <p className="font-medium">האישור נשמר.</p>
-        <p className="mt-1 text-sm text-muted-foreground">הרכיבים שאישרת נשמרו בהצעה.</p>
-        <Button variant="outline" className="mt-4" onClick={reset}>
-          הצעה חדשה
-        </Button>
-      </div>
-    );
+  if (step === "result" && quoteId && outcome) {
+    return <QuoteResult quoteId={quoteId} initial={outcome} onNew={reset} />;
   }
 
   if (step === "working") return <Detecting preview={preview} />;
@@ -342,7 +349,7 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
           </div>
         ) : (
           <div className="space-y-2">
-            <label className={buttonVariants({ variant: "outline", className: "h-20 w-full cursor-pointer text-base" })}>
+            <label className={cn(buttonVariants({ variant: "outline" }), "h-20 w-full cursor-pointer text-base")}>
               העלאת תמונה
               <input
                 type="file"
