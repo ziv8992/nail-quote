@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { createClient, getUserId } from "@/lib/supabase/server";
 
 export type SaveState = { ok?: boolean; error?: string } | undefined;
@@ -37,5 +38,7 @@ export async function savePriceList(_prev: SaveState, formData: FormData): Promi
   if (results.some((r) => r.error)) return { error: "חלק מהשורות לא נשמרו. נסי שוב." };
 
   revalidatePath("/price-list");
+  // "שמירה והמשך" on the first visit after signup.
+  if (formData.get("then") === "new-quote") redirect("/quotes/new");
   return { ok: true };
 }

@@ -23,9 +23,9 @@ export type BuildLength = keyof typeof BUILD_LENGTHS;
  */
 export const DETECTABLE: Record<string, { perNail: boolean; describe: string }> = {
   shape_change: { perNail: false, describe: "" }, // manual only: the shape in a photo says little about the work needed
-  nail_art_simple: { perNail: false, describe: "Hand-painted art, SIMPLE level: dots, lines, one basic shape, one accent color." },
-  nail_art_medium: { perNail: false, describe: "Hand-painted art, MEDIUM level: several colors, basic hand painting (simple flowers, hearts), on several nails." },
-  nail_art_complex: { perNail: false, describe: "Hand-painted art, COMPLEX level: detailed hand painting (figures, landscapes, detailed fruit), many details or several techniques on the same nail." },
+  nail_art_simple: { perNail: false, describe: "Simple hand-painted art: dots, thin lines, single accent color, basic shapes" },
+  nail_art_medium: { perNail: false, describe: "Moderate hand-painted art: multiple colors, basic designs like small flowers or hearts" },
+  nail_art_complex: { perNail: false, describe: "Complex hand-painted art: intricate, detailed illustrations, multiple techniques per nail" },
   chrome: { perNail: false, describe: "Chrome / metallic / mirror / glazed-donut powder finish" },
   french: { perNail: false, describe: "French tips: an even tip line in ONE solid color across the free edge. A painted design, pattern or drawing at the tip is NOT french." },
   ombre: { perNail: false, describe: "Ombre / baby boomer gradient from one color to another" },

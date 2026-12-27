@@ -110,8 +110,8 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
   function pick(f: File | undefined) {
     setError(null);
     if (!f) return;
-    if (!f.type.startsWith("image/")) return setError("צריך לבחור קובץ תמונה.");
-    if (f.size > 25 * 1024 * 1024) return setError("התמונה גדולה מדי (עד 25MB).");
+    if (!f.type.startsWith("image/")) return setError("זה לא קובץ תמונה.");
+    if (f.size > 25 * 1024 * 1024) return setError("התמונה גדולה מדי.");
     setFile(f);
     setPreview(URL.createObjectURL(f));
   }
@@ -147,7 +147,7 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
         if (uploadError) throw uploadError;
         setPath(uploaded);
       } catch {
-        setError("לא הצלחנו להעלות את התמונה. נסי שוב.");
+        setError("ההעלאה לא הצליחה. נסי שוב.");
         setStep("upload");
         return;
       }
@@ -233,7 +233,6 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
         )}
         <div role="alert" className="rounded-xl bg-warning-background p-4 text-warning">
           <p className="font-medium">{error}</p>
-          <p className="mt-1 text-sm">אפשר לנסות שוב, או להוסיף את הרכיבים ידנית.</p>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <Button className="h-11" onClick={runDetection} disabled={saving}>
@@ -256,18 +255,16 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
             <img src={preview} alt="תמונת ההשראה" className="w-24 h-24 rounded-lg object-cover border" />
           )}
           <div>
-            <h2 className="font-heading text-xl">מה זוהה בעיצוב</h2>
-            <p className="text-sm text-muted-foreground">סוג טיפול: {treatmentText}</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              בדקי שהרשימה נכונה: הורידי וי ממה שלא מופיע, עדכני כמויות, והוסיפי מה שחסר.
-            </p>
+            <h2 className="font-heading text-xl">זה מה שראינו</h2>
+            <p className="text-sm text-muted-foreground">אפשר לתקן לפני שממשיכים</p>
+            <p className="mt-2 inline-block rounded-full bg-secondary px-2.5 py-0.5 text-xs">{treatmentText}</p>
           </div>
         </div>
 
 
         {rows.length === 0 ? (
           <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">
-            לא זוהו רכיבי עיצוב. אם יש, הוסיפי אותם למטה.
+            לא זוהו רכיבים
           </p>
         ) : (
           <ul className="divide-y rounded-xl border bg-card">
@@ -350,7 +347,7 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
                 onChange={(e) => setAdding(e.target.value)}
                 className="h-10 w-full rounded-lg border border-input bg-background px-3"
               >
-                <option value="">בחרי רכיב…</option>
+                <option value="">בחירה…</option>
                 {addable.map((k) => (
                   <option key={k} value={k}>{byKey.get(k)!.name}</option>
                 ))}
@@ -373,7 +370,7 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
   return (
     <div className="mt-8 space-y-6">
       <section className="space-y-3">
-        <h2 className="font-medium">תמונת ההשראה</h2>
+        <h2 className="font-medium">התמונה מהלקוחה</h2>
         {preview ? (
           <div className="flex items-center gap-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -389,22 +386,18 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
               <input
                 type="file"
                 accept="image/*"
-                aria-describedby="upload_hint"
                 className="sr-only"
                 onChange={(e) => pick(e.target.files?.[0])}
               />
             </label>
-            <p id="upload_hint" className="text-sm text-muted-foreground">
-              התמונה שהלקוחה שלחה, מוואטסאפ, מאינסטגרם או מהגלריה
-            </p>
           </div>
         )}
       </section>
 
       <fieldset className="space-y-3">
-        <legend className="font-medium">סוג טיפול</legend>
+        <legend className="font-medium">הבסיס</legend>
         {treatments.length === 0 && (
-          <p className="text-sm text-warning">כל סוגי הטיפול מסומנים אצלך &quot;לא עושה&quot; במחירון.</p>
+          <p className="text-sm text-warning">אין טיפולים פעילים במחירון.</p>
         )}
         <div className="grid grid-cols-3 gap-2">
           {treatments.map((t) => (
@@ -444,7 +437,7 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
 
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <Button className="h-11 w-full" onClick={runDetection} disabled={!file || !base}>
-        זיהוי הרכיבים
+        ניתוח העיצוב
       </Button>
     </div>
   );

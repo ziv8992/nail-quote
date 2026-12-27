@@ -11,7 +11,7 @@ export default function NewQuotePage() {
     <div>
       <h1 className="font-heading text-3xl">הצעה חדשה</h1>
       <p className="mt-2 text-muted-foreground">
-        מעלים את התמונה ששלחה הלקוחה ובוחרים סוג טיפול. אחר כך מאשרים מה זוהה בעיצוב.
+        מתמונה למחיר, בכמה שניות
       </p>
       <Suspense fallback={<p className="mt-6 text-muted-foreground">טוען…</p>}>
         <Loader />
@@ -30,7 +30,7 @@ async function Loader() {
     .select("item_key, name_he, unit, not_offered")
     .order("sort_order");
   if (error) {
-    return <p role="alert" className="mt-6 text-destructive">לא הצלחנו לטעון את המחירון. נסי לרענן את הדף.</p>;
+    return <p role="alert" className="mt-6 text-destructive">המחירון לא נטען. נסי לרענן.</p>;
   }
 
   const options: Option[] = (data ?? []).map((r) => ({

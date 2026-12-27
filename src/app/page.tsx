@@ -33,7 +33,7 @@ export default function Home() {
           מהתמונה ששלחה הלקוחה להצעת מחיר מוכנה
         </h1>
         <p className="mt-4 text-lg text-muted-foreground max-w-prose">
-          מעלים תמונת השראה, מאשרים מה זוהה בעיצוב, ומקבלים זמן משוער ומחיר מומלץ לפי המחירון שלך.
+          זמן משוער ומחיר מומלץ, לפי המחירון שלך.
         </p>
         <div className="mt-6 flex items-center gap-4">
           <Link href="/signup" className={cn(buttonVariants(), "h-11 px-6 text-base")}>
@@ -55,7 +55,7 @@ export default function Home() {
               הצעת מחיר לדוגמה
             </h2>
             <p className="text-sm text-muted-foreground mt-1">
-              כך תיראה הצעה. המספרים כאן לדוגמה בלבד, אצלך החישוב לפי המחירון שלך.
+              המספרים להמחשה בלבד
             </p>
 
             <div className="mt-5 grid gap-5 sm:grid-cols-[180px_1fr]">

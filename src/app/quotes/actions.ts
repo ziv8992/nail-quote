@@ -10,9 +10,9 @@ const MAX_BYTES = 5 * 1024 * 1024;
 const MIME: Record<string, string> = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" };
 
 const AI_ERRORS: Record<DetectionError["kind"], string> = {
-  timeout: "הזיהוי לקח יותר מדי זמן ולא הסתיים.",
-  busy: "שירות הזיהוי עמוס כרגע.",
-  error: "הזיהוי האוטומטי לא הצליח הפעם.",
+  timeout: "הניתוח לקח יותר מדי זמן",
+  busy: "השירות עמוס כרגע",
+  error: "הניתוח לא הצליח הפעם",
 };
 
 export type DetectResult =
@@ -43,7 +43,7 @@ export async function detect(imagePath: string): Promise<DetectResult> {
   const supabase = await createClient();
   const { data: blob, error: downloadError } = await supabase.storage.from("inspiration").download(imagePath);
   if (downloadError || !blob) {
-    return { ok: false, error: "לא הצלחנו לקרוא את התמונה. נסי להעלות שוב.", aiFailed: false };
+    return { ok: false, error: "התמונה לא נקראה. נסי להעלות שוב.", aiFailed: false };
   }
   if (blob.size > MAX_BYTES) return { ok: false, error: "התמונה גדולה מדי.", aiFailed: false };
 
@@ -149,7 +149,7 @@ async function priceQuote(quoteId: number, entries: Entry[]): Promise<PriceOutco
     supabase.from("price_list").select("item_key, name_he, unit, price, minutes, not_offered").in("item_key", keys),
     supabase.from("default_times").select("key, min_minutes, max_minutes").in("key", keys),
   ]);
-  if (e1 || e2 || !prices) return { ok: false, error: "לא הצלחנו לטעון את המחירון. נסי שוב." };
+  if (e1 || e2 || !prices) return { ok: false, error: "המחירון לא נטען. נסי שוב." };
 
   const byKey = new Map(prices.map((p) => [p.item_key, p]));
   const defaultByKey = new Map((defaults ?? []).map((d) => [d.key, averageMinutes(d.min_minutes, d.max_minutes)]));

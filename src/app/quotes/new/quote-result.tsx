@@ -82,8 +82,8 @@ function MissingForm({ quoteId, missing, onDone }: { quoteId: number; missing: M
   return (
     <form onSubmit={submit} className="mt-8 space-y-5">
       <div>
-        <h2 className="font-heading text-xl">חסרים כמה פרטים</h2>
-        <p className="mt-1 text-sm text-muted-foreground">כדי לחשב את ההצעה, מלאי את מה שחסר במחירון שלך.</p>
+        <h2 className="font-heading text-xl">עוד פרט קטן</h2>
+        <p className="mt-1 text-sm text-muted-foreground">חסר במחירון שלך</p>
       </div>
       <ul className="divide-y rounded-xl border bg-card">
         {missing.map((m) => {
@@ -138,7 +138,7 @@ function MissingForm({ quoteId, missing, onDone }: { quoteId: number; missing: M
       </ul>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <Button type="submit" className="h-11 w-full" disabled={pending}>
-        {pending ? "מחשבת…" : "חישוב ההצעה"}
+        {pending ? "מחשבת…" : "המשך"}
       </Button>
     </form>
   );
@@ -164,7 +164,7 @@ function Breakdown({ quote, onNew }: { quote: Priced; onNew: () => void }) {
   return (
     <div className="mt-8 space-y-6">
       <section className="space-y-3">
-        <h2 className="font-heading text-xl">ההצעה</h2>
+        <h2 className="font-heading text-xl">ההצעה שלך</h2>
         <ul className="divide-y rounded-xl border bg-card">
           {quote.lines.map((l) => (
             <li key={l.name} className="flex items-start justify-between gap-3 p-4">
@@ -191,15 +191,10 @@ function Breakdown({ quote, onNew }: { quote: Priced; onNew: () => void }) {
             <dd className="mt-1 font-heading text-2xl tabular-nums">{formatPrice(quote.totalPrice)}</dd>
           </div>
         </dl>
-        {quote.usesAverageTime && (
-          <p className="text-sm text-muted-foreground">
-            בחלק מהרכיבים אין לך זמן במחירון, אז הזמן שלהם הוא {AVERAGE_TIME_LABEL}.
-          </p>
-        )}
       </section>
 
       <section className="space-y-3">
-        <Label htmlFor="client_message" className="font-medium">ההודעה ללקוחה</Label>
+        <Label htmlFor="client_message" className="font-medium">הודעה ללקוחה</Label>
         <textarea
           id="client_message"
           value={message}
@@ -232,9 +227,6 @@ function Breakdown({ quote, onNew }: { quote: Priced; onNew: () => void }) {
         >
           הוספה ליומן
         </a>
-        <p className="text-sm text-muted-foreground">
-          נפתח ביומן Google שלך עם משך התור. בוחרים שם את התאריך והשעה.
-        </p>
       </section>
 
       <Button variant="ghost" className="w-full" onClick={onNew}>

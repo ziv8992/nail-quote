@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { startTransition, useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { PRICE_GROUPS } from "@/lib/items";
@@ -46,7 +47,7 @@ function MissingDot({ id, label }: { id: string; label: string }) {
   );
 }
 
-export function PriceListForm({ rows }: { rows: Row[] }) {
+export function PriceListForm({ rows, welcome }: { rows: Row[]; welcome: boolean }) {
   const [state, formAction, pending] = useActionState<SaveState, FormData>(savePriceList, undefined);
   // Controlled, so "missing" marks update while typing and survive the post-save form reset.
   const [drafts, setDrafts] = useState<Record<number, Draft>>(() =>
@@ -77,22 +78,13 @@ export function PriceListForm({ rows }: { rows: Row[] }) {
         const data = new FormData(e.currentTarget);
         startTransition(() => formAction(data));
       }}
-      className="mt-8 space-y-6"
+      className="mt-8 space-y-6 pb-24 sm:pb-0"
     >
-      <div>
-        <h2 className="font-heading text-xl">כמה זמן לוקח לך כל דבר, וכמה הוא עולה?</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          מלאי לכל פעולה כמה זמן היא לוקחת לך וכמה היא עולה, וסמני &apos;לא עושה&apos; על מה שלא רלוונטי.
-        </p>
-      </div>
-
+      {welcome && <input type="hidden" name="then" value="new-quote" />}
       {anyMissing && (
-        <div role="status" className="rounded-xl bg-warning-background p-4 text-sm text-warning">
-          לחלק מהפעולות חסר זמן או מחיר (מסומנות למטה). מלאי אותן כדי שנוכל לחשב.
-          <span className="mt-1 flex items-center gap-1.5 text-xs">
-            <span aria-hidden className="size-1.5 rounded-full bg-warning" /> = חסר
-          </span>
-        </div>
+        <p role="status" className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <span aria-hidden className="size-1.5 rounded-full bg-warning" /> חסר זמן או מחיר
+        </p>
       )}
 
       <table className="w-full table-fixed border-collapse">
@@ -183,16 +175,24 @@ export function PriceListForm({ rows }: { rows: Row[] }) {
         ))}
       </table>
 
-      <div className="sticky bottom-0 -mx-4 flex items-center gap-4 border-t bg-background/95 px-4 py-3 backdrop-blur">
-        <Button type="submit" className="h-11 px-8" disabled={pending}>
-          {pending ? "שומרת…" : "שמירת המחירון"}
-        </Button>
-        {state?.ok && !pending && <p className="text-sm text-muted-foreground">המחירון נשמר.</p>}
-        {state?.error && (
-          <p role="alert" className="text-sm text-destructive">
-            {state.error}
-          </p>
-        )}
+      {/* Fixed to the bottom of the screen on phones; sticky under the table on wider screens. */}
+      <div className="fixed inset-x-0 bottom-0 z-10 border-t bg-background/95 backdrop-blur sm:sticky sm:-mx-4">
+        <div className="mx-auto flex max-w-2xl items-center gap-4 px-4 py-3">
+          <Button type="submit" className="h-11 px-8" disabled={pending}>
+            {pending ? "שומרת…" : welcome ? "שמירה והמשך" : "שמירה"}
+          </Button>
+          {welcome && (
+            <Link href="/quotes/new" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
+              אמלא אחר כך
+            </Link>
+          )}
+          {state?.ok && !pending && <p className="text-sm text-muted-foreground">נשמר</p>}
+          {state?.error && (
+            <p role="alert" className="text-sm text-destructive">
+              {state.error}
+            </p>
+          )}
+        </div>
       </div>
     </form>
   );

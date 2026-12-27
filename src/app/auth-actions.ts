@@ -29,9 +29,10 @@ export async function signUp(_prev: AuthState, formData: FormData): Promise<Auth
     if (error.code === "user_already_exists") return { error: "כבר יש חשבון עם המייל הזה. אפשר להתחבר." };
     return { error: `ההרשמה לא הצליחה: ${error.message}` };
   }
-  if (!data.session) return { error: "ההרשמה נקלטה, אבל לא נפתח חיבור. נסי להתחבר." };
+  if (!data.session) return { error: "ההרשמה נקלטה. אפשר להתחבר." };
 
-  redirect("/price-list");
+  // The only time the price list opens by itself: once, right after signing up.
+  redirect("/price-list?welcome=1");
 }
 
 export async function signIn(_prev: AuthState, formData: FormData): Promise<AuthState> {
@@ -42,7 +43,7 @@ export async function signIn(_prev: AuthState, formData: FormData): Promise<Auth
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) return { error: "המייל או הסיסמה לא נכונים." };
 
-  redirect("/price-list");
+  redirect("/quotes/new");
 }
 
 export async function signOut() {
