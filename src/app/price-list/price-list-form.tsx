@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { startTransition, useActionState, useState } from "react";
+import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { PRICE_GROUPS } from "@/lib/items";
-import { isMissing, type Unit } from "@/lib/pricing";
-import { savePriceList, type SaveState } from "./actions";
+import { formatMinutes, formatPrice, isMissing, type Unit } from "@/lib/pricing";
+import { savePriceList } from "./actions";
 
 export type Row = {
   id: number;
@@ -47,8 +47,79 @@ function MissingDot({ id, label }: { id: string; label: string }) {
   );
 }
 
-export function PriceListForm({ rows, welcome }: { rows: Row[]; welcome: boolean }) {
-  const [state, formAction, pending] = useActionState<SaveState, FormData>(savePriceList, undefined);
+/** View mode by default, like a salon menu; "עריכה" opens the table. The first visit after signup opens in edit mode. */
+export function PriceList({ rows, welcome, title, subtitle }: { rows: Row[]; welcome: boolean; title: string; subtitle: string }) {
+  const [current, setCurrent] = useState(rows);
+  const [editing, setEditing] = useState(welcome);
+  const [saved, setSaved] = useState(false);
+
+  return (
+    <div>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="font-heading text-3xl">{title}</h1>
+          <p className="mt-2 text-muted-foreground">{subtitle}</p>
+        </div>
+        {!editing && (
+          <Button variant="outline" className="mt-1 shrink-0" onClick={() => { setSaved(false); setEditing(true); }}>
+            עריכה
+          </Button>
+        )}
+      </div>
+      {editing ? (
+        <PriceListForm
+          rows={current}
+          welcome={welcome}
+          onSaved={(next) => { setCurrent(next); setSaved(true); setEditing(false); }}
+          onCancel={() => setEditing(false)}
+        />
+      ) : (
+        <MenuView rows={current} saved={saved} />
+      )}
+    </div>
+  );
+}
+
+function MenuView({ rows, saved }: { rows: Row[]; saved: boolean }) {
+  const groups = groupRows(rows.filter((r) => !r.not_offered));
+  const none = <span className="text-muted-foreground/50" aria-label="חסר">—</span>;
+  return (
+    <div className="mt-10 space-y-12">
+      <p aria-live="polite" className="sr-only">{saved ? "נשמר" : ""}</p>
+      {groups.map((group) => (
+        <section key={group.title}>
+          <h2 className="pb-3 text-xs font-medium text-muted-foreground">{group.title}</h2>
+          <ul className="border-t border-border/60">
+            {group.rows.map((r) => (
+              <li key={r.id} className="flex items-baseline gap-3 border-b border-border/60 py-5">
+                <div className="min-w-0 flex-1">
+                  <p>{r.name_he}</p>
+                  {r.unit === "per_nail" && <p className="mt-0.5 text-xs text-muted-foreground">לציפורן</p>}
+                </div>
+                <p className="w-20 shrink-0 text-sm text-muted-foreground sm:w-24">{r.minutes != null ? formatMinutes(r.minutes) : none}</p>
+                <p className="w-16 shrink-0 text-end tabular-nums sm:w-20">{r.price != null ? formatPrice(r.price) : none}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function PriceListForm({
+  rows,
+  welcome,
+  onSaved,
+  onCancel,
+}: {
+  rows: Row[];
+  welcome: boolean;
+  onSaved: (rows: Row[]) => void;
+  onCancel: () => void;
+}) {
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
   // Controlled, so "missing" marks update while typing and survive the post-save form reset.
   const [drafts, setDrafts] = useState<Record<number, Draft>>(() =>
     Object.fromEntries(
@@ -72,11 +143,21 @@ export function PriceListForm({ rows, welcome }: { rows: Row[]; welcome: boolean
 
   return (
     <form
-      // Submit manually: the automatic reset after a form action would clear the controlled values.
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
-        startTransition(() => formAction(data));
+        setError(null);
+        startTransition(async () => {
+          // On the welcome visit the action redirects to a new quote.
+          const result = await savePriceList(undefined, data);
+          if (result?.error) return setError(result.error);
+          onSaved(
+            rows.map((r) => {
+              const d = drafts[r.id];
+              return { ...r, minutes: toNumber(d.minutes), price: toNumber(d.price), not_offered: d.not_offered };
+            }),
+          );
+        });
       }}
       className="mt-8 space-y-6 pb-24 sm:pb-0"
     >
@@ -181,15 +262,18 @@ export function PriceListForm({ rows, welcome }: { rows: Row[]; welcome: boolean
           <Button type="submit" className="h-11 px-8" disabled={pending}>
             {pending ? "שומרת…" : welcome ? "שמירה והמשך" : "שמירה"}
           </Button>
-          {welcome && (
+          {welcome ? (
             <Link href="/quotes/new" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
               אמלא אחר כך
             </Link>
+          ) : (
+            <Button type="button" variant="ghost" className="h-11" disabled={pending} onClick={onCancel}>
+              ביטול
+            </Button>
           )}
-          {state?.ok && !pending && <p className="text-sm text-muted-foreground">נשמר</p>}
-          {state?.error && (
+          {error && (
             <p role="alert" className="text-sm text-destructive">
-              {state.error}
+              {error}
             </p>
           )}
         </div>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { createClient, getUserId } from "@/lib/supabase/server";
-import { PriceListForm, type Row } from "./price-list-form";
+import { PriceList as PriceListView, type Row } from "./price-list-form";
 
 export const metadata: Metadata = { title: "המחירון שלי" };
 
@@ -35,15 +35,21 @@ async function PriceList({ searchParams }: { searchParams: Promise<{ welcome?: s
     not_offered: i.not_offered,
   }));
 
-  return (
-    <div>
-      <h1 className="font-heading text-3xl">{welcome ? "בואי נכיר את הקצב שלך" : "המחירון שלי"}</h1>
-      <p className="mt-2 text-muted-foreground">{welcome ? "פעם אחת, וזהו" : "הזמנים והמחירים שלך"}</p>
-      {error ? (
+  if (error) {
+    return (
+      <div>
+        <h1 className="font-heading text-3xl">המחירון שלי</h1>
         <p role="alert" className="mt-6 text-destructive">המחירון לא נטען. נסי לרענן.</p>
-      ) : (
-        <PriceListForm rows={rows} welcome={welcome} />
-      )}
-    </div>
+      </div>
+    );
+  }
+
+  return (
+    <PriceListView
+      rows={rows}
+      welcome={welcome}
+      title={welcome ? "בואי נכיר את הקצב שלך" : "המחירון שלי"}
+      subtitle={welcome ? "פעם אחת, וזהו" : "הזמנים והמחירים שלך"}
+    />
   );
 }
