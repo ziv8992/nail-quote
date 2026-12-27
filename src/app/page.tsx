@@ -2,10 +2,9 @@ import Link from "next/link";
 import { cn } from "cn";
 import { HeroVideo } from "@/components/hero-video";
 import { Logo } from "@/components/logo";
-import { QuoteSummary } from "@/components/quote-summary";
 import { SampleNailsImage } from "@/components/sample-nails-image";
 import { buttonVariants } from "@/components/ui/button";
-import { averageMinutes, calculateQuote, type QuoteLine } from "@/lib/pricing";
+import { averageMinutes, calculateQuote, formatMinutes, formatPrice, type QuoteLine } from "@/lib/pricing";
 
 // Example only, labeled "דוגמה" on the page. The tech's own minutes and prices are illustrative.
 // The stone has no time of her own, so it shows the fallback: the default_times average
@@ -19,6 +18,23 @@ const SAMPLE_LINES: QuoteLine[] = [
   },
 ];
 
+/** One quiet line under the buttons: a framed thumbnail and the example quote, labeled "דוגמה". */
+function SampleLine() {
+  const sample = calculateQuote(SAMPLE_LINES);
+  if (!sample.ok) return null;
+  return (
+    <p className="mt-8 flex items-center justify-center gap-3 text-start text-xs text-muted-foreground">
+      <span className="photo-frame photo-frame-sm size-10 shrink-0" aria-hidden>
+        <SampleNailsImage className="size-full" />
+      </span>
+      <span>
+        <span className="eyebrow me-1">דוגמה:</span>
+        בנייה + אבנים · זמן משוער {formatMinutes(sample.totalMinutes)} · {formatPrice(sample.totalPrice)}
+      </span>
+    </p>
+  );
+}
+
 function HeroText() {
   return (
     <div className="mx-auto max-w-sm text-center">
@@ -30,13 +46,12 @@ function HeroText() {
       <Link href="/login" className="link-gold mt-5 inline-block text-sm">
         כניסה
       </Link>
+      <SampleLine />
     </div>
   );
 }
 
 export default function Home() {
-  const sample = calculateQuote(SAMPLE_LINES);
-
   return (
     <main className="flex-1">
       {/* Phones: full-screen video, logo on top, white fade with the text at the bottom.
@@ -57,22 +72,6 @@ export default function Home() {
         </div>
       </section>
 
-      {sample.ok && (
-        <section aria-labelledby="sample-title" className="mx-auto max-w-2xl px-5 py-20">
-          <p className="eyebrow text-center">דוגמה</p>
-          <h2 id="sample-title" className="mt-2 text-center font-heading text-3xl">הצעת מחיר לדוגמה</h2>
-          <p className="mt-1 text-center text-sm text-muted-foreground">המספרים להמחשה בלבד</p>
-          <figure className="mx-auto mt-10 max-w-xs">
-            <span className="photo-frame aspect-square">
-              <SampleNailsImage className="size-full" />
-            </span>
-            <figcaption className="mt-2 text-center text-xs text-muted-foreground">תמונת השראה לדוגמה</figcaption>
-          </figure>
-          <div className="mt-10">
-            <QuoteSummary quote={sample} />
-          </div>
-        </section>
-      )}
     </main>
   );
 }

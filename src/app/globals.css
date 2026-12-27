@@ -12,6 +12,7 @@
   --color-warning-background: var(--warning-background);
   --font-heading: var(--font-display);
   --color-gold: var(--gold);
+  --color-gold-text: var(--gold-text);
   --color-beige: var(--beige);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -54,15 +55,17 @@
 /* ============================================================
    DESIGN TOKENS: the only place colors, fonts and radius are set.
    SETTER · The Nail Protocol
-   white #FFFFFF · beige #F7F2ED · fuchsia #9C1D5B · gold #BFA27A
-   text #2A2225 · secondary #8C827C · dividers #EEE6DF
+   white #FFFFFF · beige #F7F2ED · fuchsia #9C1D5B · gold #BFA27A (hairlines only)
+   gold text #9A7F57 · text #2A2225 · secondary #6F6660 · dividers #EEE6DF
+   Small text colors are darkened from the brand gold/grey to meet WCAG AA contrast on white.
    No shadows, no rounded cards, no icons. Gold hairlines as dividers.
    ============================================================ */
 :root {
   --font-body: var(--font-heebo), system-ui, sans-serif;
   --font-display: var(--font-bellefair), Georgia, serif;
 
-  --gold: #bfa27a;
+  --gold: #bfa27a; /* hairlines, borders, dotted leaders */
+  --gold-text: #9a7f57; /* small gold text: eyebrows, the wordmark line */
   --beige: #f7f2ed;
 
   --background: #ffffff;
@@ -76,18 +79,18 @@
   --secondary: #f7f2ed;
   --secondary-foreground: #2a2225;
   --muted: #f7f2ed;
-  --muted-foreground: #8c827c;
+  --muted-foreground: #6f6660;
   --accent: #f7f2ed;
   --accent-foreground: #2a2225;
   --destructive: #a1271b;
-  --warning: #8c827c;
+  --warning: #6f6660;
   --warning-background: transparent;
   --border: #eee6df;
   --input: #e2d8cf;
   --ring: #9c1d5b;
   --chart-1: #9c1d5b;
   --chart-2: #bfa27a;
-  --chart-3: #8c827c;
+  --chart-3: #6f6660;
   --chart-4: #eee6df;
   --chart-5: #2a2225;
   --radius: 0rem;
@@ -147,7 +150,7 @@
 
 /* Wordmark: SETTER in Bellefair with letter spacing, "The Nail Protocol" small in gold. */
 .wordmark { font-family: var(--font-display); letter-spacing: 0.32em; margin-inline-end: -0.32em; line-height: 1; }
-.wordmark-sub { font-size: 0.625rem; letter-spacing: 0.28em; text-transform: uppercase; color: var(--gold); }
+.wordmark-sub { font-size: 0.625rem; letter-spacing: 0.28em; text-transform: uppercase; color: var(--gold-text); }
 
 /* Secondary actions: text with a thin gold underline. */
 .link-gold {
@@ -160,7 +163,7 @@
 .link-gold:hover { color: var(--primary); }
 
 /* Small headings in gold. */
-.eyebrow { font-size: 0.75rem; letter-spacing: 0.08em; color: var(--gold); font-weight: 400; }
+.eyebrow { font-size: 0.75rem; letter-spacing: 0.08em; color: var(--gold-text); font-weight: 400; }
 
 /* Gold hairline divider. */
 .rule-gold { border: 0; border-top: 1px solid var(--gold); }

@@ -101,7 +101,7 @@ function MenuView({ rows, saved }: { rows: Row[]; saved: boolean }) {
                   {r.minutes != null ? (
                     formatMinutes(r.minutes)
                   ) : r.minutes_unknown && r.average_minutes != null ? (
-                    <span className="text-muted-foreground/80">כ-{formatMinutes(r.average_minutes)} · ממוצע</span>
+                    <span>כ-{formatMinutes(r.average_minutes)} · ממוצע</span>
                   ) : (
                     none
                   )}
