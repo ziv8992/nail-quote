@@ -11,6 +11,7 @@ export type PriceItem = {
   price: number | null; // her price; null = "missing price"
   minutes: number | null; // her time; null = "missing time"
   not_offered?: boolean; // "לא עושה": never shown in quotes, never counted as missing
+  minutes_unknown?: boolean; // "לא יודעת": she leaves her time empty on purpose; the average is used, not "missing time"
   default_minutes?: number | null; // average from default_times (fallback only, never shown in her price list)
 };
 
@@ -21,7 +22,7 @@ export const AVERAGE_TIME_LABEL = "אומדן ממוצע, לא הזמן שלך";
 /** For the price list page: an offered component missing her own time or price. */
 export function isMissing(item: PriceItem): { time: boolean; price: boolean } {
   if (item.not_offered) return { time: false, price: false };
-  return { time: item.minutes == null, price: item.price == null };
+  return { time: item.minutes == null && !item.minutes_unknown, price: item.price == null };
 }
 
 /** Average minutes from default_times, rounded to whole minutes; null when the table has none. */

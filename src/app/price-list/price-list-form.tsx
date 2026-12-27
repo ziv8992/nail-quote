@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { Fragment, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { PRICE_GROUPS } from "@/lib/items";
 import { formatMinutes, formatPrice, isMissing, type Unit } from "@/lib/pricing";
@@ -14,10 +14,12 @@ export type Row = {
   unit: Unit;
   price: number | null;
   minutes: number | null;
+  minutes_unknown: boolean;
   not_offered: boolean;
+  average_minutes: number | null;
 };
 
-type Draft = { minutes: string; price: string; not_offered: boolean };
+type Draft = { minutes: string; price: string; not_offered: boolean; minutes_unknown: boolean };
 
 function toNumber(s: string): number | null {
   if (s.trim() === "") return null;
@@ -96,7 +98,15 @@ function MenuView({ rows, saved }: { rows: Row[]; saved: boolean }) {
                   <p>{r.name_he}</p>
                   {r.unit === "per_nail" && <p className="mt-0.5 text-xs text-muted-foreground">לציפורן</p>}
                 </div>
-                <p className="w-20 shrink-0 text-sm text-muted-foreground sm:w-24">{r.minutes != null ? formatMinutes(r.minutes) : none}</p>
+                <p className="w-24 shrink-0 text-sm text-muted-foreground sm:w-36">
+                  {r.minutes != null ? (
+                    formatMinutes(r.minutes)
+                  ) : r.minutes_unknown && r.average_minutes != null ? (
+                    <span className="text-muted-foreground/70">כ-{formatMinutes(r.average_minutes)} · ממוצע</span>
+                  ) : (
+                    none
+                  )}
+                </p>
                 <p className="w-16 shrink-0 text-end tabular-nums sm:w-20">{r.price != null ? formatPrice(r.price) : none}</p>
               </li>
             ))}
@@ -125,7 +135,12 @@ function PriceListForm({
     Object.fromEntries(
       rows.map((r) => [
         r.id,
-        { minutes: r.minutes?.toString() ?? "", price: r.price?.toString() ?? "", not_offered: r.not_offered },
+        {
+          minutes: r.minutes?.toString() ?? "",
+          price: r.price?.toString() ?? "",
+          not_offered: r.not_offered,
+          minutes_unknown: r.minutes_unknown,
+        },
       ]),
     ),
   );
@@ -134,7 +149,13 @@ function PriceListForm({
 
   const missingOf = (r: Row) => {
     const d = drafts[r.id];
-    return isMissing({ ...r, minutes: toNumber(d.minutes), price: toNumber(d.price), not_offered: d.not_offered });
+    return isMissing({
+      ...r,
+      minutes: d.minutes_unknown ? null : toNumber(d.minutes),
+      price: toNumber(d.price),
+      not_offered: d.not_offered,
+      minutes_unknown: d.minutes_unknown,
+    });
   };
   const anyMissing = rows.some((r) => {
     const m = missingOf(r);
@@ -154,7 +175,13 @@ function PriceListForm({
           onSaved(
             rows.map((r) => {
               const d = drafts[r.id];
-              return { ...r, minutes: toNumber(d.minutes), price: toNumber(d.price), not_offered: d.not_offered };
+              return {
+                ...r,
+                minutes: d.minutes_unknown ? null : toNumber(d.minutes),
+                price: toNumber(d.price),
+                not_offered: d.not_offered,
+                minutes_unknown: d.minutes_unknown,
+              };
             }),
           );
         });
@@ -194,11 +221,15 @@ function PriceListForm({
               const d = drafts[r.id];
               const missing = missingOf(r);
               const dim = d.not_offered ? "opacity-40" : "";
+              const canNotKnow = r.average_minutes != null;
+              const unknown = canNotKnow && d.minutes_unknown;
               return (
-                <tr key={r.id} className="border-b border-border/70">
+                <Fragment key={r.id}>
+                <tr className={unknown ? "" : "border-b border-border/70"}>
                   <td className={`py-4 pe-2 align-middle ${dim}`}>
                     <input type="hidden" name="id" value={r.id} />
                     {d.not_offered && <input type="hidden" name={`not_offered_${r.id}`} value="on" />}
+                    {unknown && <input type="hidden" name={`minutes_unknown_${r.id}`} value="on" />}
                     <span id={`name_${r.id}`}>{r.name_he}</span>
                     {r.unit === "per_nail" && <span className="block text-xs text-muted-foreground">לציפורן</span>}
                   </td>
@@ -210,14 +241,28 @@ function PriceListForm({
                         inputMode="numeric"
                         min={1}
                         step={1}
-                        value={d.minutes}
+                        value={unknown ? "" : d.minutes}
+                        disabled={unknown}
                         onChange={(e) => update(r.id, { minutes: e.target.value })}
                         aria-label={`דקות: ${r.name_he}`}
-                        aria-describedby={missing.time ? `missing_time_${r.id}` : undefined}
+                        aria-describedby={missing.time ? `missing_time_${r.id}` : unknown ? `unknown_hint_${r.id}` : undefined}
                         className={fieldClass}
                       />
                       {missing.time && <MissingDot id={`missing_time_${r.id}`} label="חסר זמן" />}
                     </div>
+                    {canNotKnow && (
+                      <button
+                        type="button"
+                        aria-pressed={unknown}
+                        aria-label={`לא יודעת את הזמן: ${r.name_he}`}
+                        onClick={() => update(r.id, { minutes_unknown: !d.minutes_unknown, minutes: "" })}
+                        className={`mt-1.5 rounded text-xs underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring ${
+                          unknown ? "font-medium text-foreground underline" : "text-muted-foreground"
+                        }`}
+                      >
+                        לא יודעת
+                      </button>
+                    )}
                   </td>
                   <td className={`py-4 ps-3 align-middle ${dim}`}>
                     <div className="flex items-center gap-1.5">
@@ -250,6 +295,14 @@ function PriceListForm({
                     </button>
                   </td>
                 </tr>
+                {unknown && (
+                  <tr className="border-b border-border/70">
+                    <td colSpan={4} id={`unknown_hint_${r.id}`} className={`pb-3 text-xs text-muted-foreground ${dim}`}>
+                      נשלים לפי זמן ממוצע ממחירוני סלונים
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               );
             })}
           </tbody>

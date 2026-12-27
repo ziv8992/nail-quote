@@ -27,7 +27,15 @@ export async function savePriceList(_prev: SaveState, formData: FormData): Promi
     if (Number.isNaN(minutes) || (minutes != null && (!Number.isInteger(minutes) || minutes <= 0))) {
       return { error: "הזמן צריך להיות מספר שלם של דקות, גדול מאפס." };
     }
-    rows.push({ id: Number(id), price, minutes, not_offered: formData.get(`not_offered_${id}`) === "on" });
+    // "לא יודעת": her time stays empty and quotes use the default_times average.
+    const minutes_unknown = formData.get(`minutes_unknown_${id}`) === "on";
+    rows.push({
+      id: Number(id),
+      price,
+      minutes: minutes_unknown ? null : minutes,
+      minutes_unknown,
+      not_offered: formData.get(`not_offered_${id}`) === "on",
+    });
   }
 
   const supabase = await createClient();
