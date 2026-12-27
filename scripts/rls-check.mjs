@@ -41,7 +41,7 @@ check("B cannot read A's row by id", bSeesA.data.length === 0, bSeesA.data.lengt
 
 const bUpdate = await b.from("price_list").update({ price: 1 }).eq("id", aRowId).select();
 check("B cannot update A's row", (bUpdate.data ?? []).length === 0, bUpdate.error?.code ?? (bUpdate.data ?? []).length);
-const bProfileUpdate = await b.from("profiles").update({ hourly_rate: 1 }).eq("id", aId).select();
+const bProfileUpdate = await b.from("profiles").update({ full_name: "x" }).eq("id", aId).select();
 check("B cannot update A's profile", (bProfileUpdate.data ?? []).length === 0, bProfileUpdate.error?.code ?? (bProfileUpdate.data ?? []).length);
 const bInsert = await b.from("price_list").insert({ user_id: aId, item_key: "x_rls_test", name_he: "x", unit: "per_set" }).select();
 check("B cannot insert into A's price list", !!bInsert.error, bInsert.error?.code);

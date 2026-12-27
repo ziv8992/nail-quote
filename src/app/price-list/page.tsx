@@ -8,9 +8,15 @@ export const metadata: Metadata = { title: "המחירון שלי" };
 
 export default function PriceListPage() {
   return (
-    <Suspense fallback={<p className="text-muted-foreground">טוען את המחירון…</p>}>
-      <PriceList />
-    </Suspense>
+    <div>
+      <h1 className="font-heading text-3xl">המחירון שלי</h1>
+      <p className="mt-2 text-muted-foreground">
+        כאן מגדירים פעם אחת כמה זמן לוקח לך כל דבר וכמה הוא עולה. לפי זה נחשב כל הצעת מחיר שלך.
+      </p>
+      <Suspense fallback={<p className="mt-6 text-muted-foreground">טוען את המחירון…</p>}>
+        <PriceList />
+      </Suspense>
+    </div>
   );
 }
 
@@ -19,13 +25,13 @@ async function PriceList() {
   if (!userId) redirect("/login");
 
   const supabase = await createClient();
-  const [{ data: profile }, { data: items, error }] = await Promise.all([
-    supabase.from("profiles").select("full_name, hourly_rate, min_price").eq("id", userId).single(),
-    supabase.from("price_list").select("id, name_he, unit, price, minutes").order("sort_order"),
-  ]);
+  const { data: items, error } = await supabase
+    .from("price_list")
+    .select("id, name_he, unit, price, minutes, not_offered")
+    .order("sort_order");
 
-  if (error || !profile) {
-    return <p role="alert" className="text-destructive">לא הצלחנו לטעון את המחירון. נסי לרענן את הדף.</p>;
+  if (error) {
+    return <p role="alert" className="mt-6 text-destructive">לא הצלחנו לטעון את המחירון. נסי לרענן את הדף.</p>;
   }
 
   const rows: Row[] = (items ?? []).map((i) => ({
@@ -34,20 +40,8 @@ async function PriceList() {
     unit: i.unit,
     price: i.price == null ? null : Number(i.price),
     minutes: i.minutes,
+    not_offered: i.not_offered,
   }));
 
-  return (
-    <div>
-      <h1 className="font-heading text-3xl">המחירון שלי</h1>
-      <p className="mt-2 text-muted-foreground">
-        {profile.full_name ? `${profile.full_name}, ` : ""}הזמנים והמחירים כאן הם שלך, וההצעות מחושבות רק לפיהם. הזמנים
-        שמולאו מראש הם רק נקודת התחלה ממקורות בענף, ואפשר לשנות כל אחד מהם.
-      </p>
-      <PriceListForm
-        rows={rows}
-        hourlyRate={profile.hourly_rate == null ? null : Number(profile.hourly_rate)}
-        minPrice={profile.min_price == null ? null : Number(profile.min_price)}
-      />
-    </div>
-  );
+  return <PriceListForm rows={rows} />;
 }

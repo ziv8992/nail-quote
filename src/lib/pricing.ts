@@ -1,58 +1,52 @@
-// All time and price calculation lives here. Inputs come only from the tech's
-// own price list and profile; nothing is estimated by the AI.
+// All time and price calculation lives here. Inputs come only from the tech's own
+// price list: her minutes and her price for each component. Nothing is estimated by the AI.
 
 export type Unit = "per_set" | "per_nail";
 
 export type PriceItem = {
   name_he: string;
   unit: Unit;
-  price: number | null; // null = "by rate"
-  minutes: number | null; // null = "time missing"
+  price: number | null; // null = "missing price"
+  minutes: number | null; // null = "missing time"
+  not_offered?: boolean; // "לא עושה": never shown in quotes, never counted as missing
 };
 
 export type QuoteLine = { item: PriceItem; count: number };
 
-/** Price of one unit of the item: her own price, or hourly rate × minutes when empty. */
-export function unitPrice(item: PriceItem, hourlyRate: number | null): number | null {
-  if (item.price != null) return item.price;
-  if (hourlyRate == null || item.minutes == null) return null;
-  return Math.round((hourlyRate * item.minutes) / 60);
+/** True when an offered component still needs her time or price. */
+export function isMissing(item: PriceItem): { time: boolean; price: boolean } {
+  if (item.not_offered) return { time: false, price: false };
+  return { time: item.minutes == null, price: item.price == null };
 }
 
 export type QuoteResult =
-  | { ok: false; missingTime: string[]; missingRate: boolean }
+  | { ok: false; missingTime: string[]; missingPrice: string[] }
   | {
       ok: true;
       lines: { name: string; count: number; minutes: number; price: number }[];
       totalMinutes: number;
       totalPrice: number;
-      recommendedPrice: number; // never below the floor price
     };
 
-export function calculateQuote(
-  lines: QuoteLine[],
-  hourlyRate: number | null,
-  minPrice: number | null,
-): QuoteResult {
-  const missingTime = lines.filter((l) => l.item.minutes == null).map((l) => l.item.name_he);
-  const missingRate = lines.some((l) => unitPrice(l.item, hourlyRate) == null && l.item.minutes != null);
-  if (missingTime.length || missingRate) return { ok: false, missingTime, missingRate };
+/** Refuses to calculate while any identified, offered component lacks a time or a price. */
+export function calculateQuote(lines: QuoteLine[]): QuoteResult {
+  const offered = lines.filter((l) => !l.item.not_offered);
+  const missingTime = offered.filter((l) => l.item.minutes == null).map((l) => l.item.name_he);
+  const missingPrice = offered.filter((l) => l.item.price == null).map((l) => l.item.name_he);
+  if (missingTime.length || missingPrice.length) return { ok: false, missingTime, missingPrice };
 
-  const out = lines.map(({ item, count }) => ({
+  const out = offered.map(({ item, count }) => ({
     name: item.name_he,
     count,
     minutes: item.minutes! * count,
-    price: unitPrice(item, hourlyRate)! * count,
+    price: item.price! * count,
   }));
-  const totalMinutes = out.reduce((s, l) => s + l.minutes, 0);
-  const totalPrice = out.reduce((s, l) => s + l.price, 0);
 
   return {
     ok: true,
     lines: out,
-    totalMinutes,
-    totalPrice,
-    recommendedPrice: Math.max(totalPrice, minPrice ?? 0),
+    totalMinutes: out.reduce((s, l) => s + l.minutes, 0),
+    totalPrice: out.reduce((s, l) => s + l.price, 0),
   };
 }
 

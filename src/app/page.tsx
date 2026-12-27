@@ -3,18 +3,16 @@ import { buttonVariants } from "@/components/ui/button";
 import { SampleNailsImage } from "@/components/sample-nails-image";
 import { calculateQuote, formatMinutes, formatPrice, type QuoteLine } from "@/lib/pricing";
 
-// Example only. Minutes are the starting values from default_times (rounded averages of the
-// sourced ranges); the hourly rate and floor price are illustrative and labeled as such.
-const SAMPLE_RATE = 180;
-const SAMPLE_MIN_PRICE = 250;
+// Example only, labeled "דוגמה" on the page. Minutes are the starting values from default_times
+// (rounded averages of the sourced ranges); the prices are illustrative, as a tech would set her own.
 const SAMPLE_LINES: QuoteLine[] = [
-  { item: { name_he: "בנייה – ארוך", unit: "per_set", price: null, minutes: 90 }, count: 1 },
-  { item: { name_he: "כרום", unit: "per_set", price: null, minutes: 18 }, count: 1 },
-  { item: { name_he: "אבן לציפורן", unit: "per_nail", price: null, minutes: 12 }, count: 2 },
+  { item: { name_he: "בנייה – ארוך", unit: "per_set", price: 250, minutes: 90 }, count: 1 },
+  { item: { name_he: "כרום", unit: "per_set", price: 50, minutes: 18 }, count: 1 },
+  { item: { name_he: "אבן לציפורן", unit: "per_nail", price: 10, minutes: 12 }, count: 2 },
 ];
 
 export default function Home() {
-  const sample = calculateQuote(SAMPLE_LINES, SAMPLE_RATE, SAMPLE_MIN_PRICE);
+  const sample = calculateQuote(SAMPLE_LINES);
 
   return (
     <div className="space-y-12">
@@ -23,7 +21,7 @@ export default function Home() {
           מהתמונה ששלחה הלקוחה להצעת מחיר מוכנה
         </h1>
         <p className="mt-4 text-lg text-muted-foreground max-w-prose">
-          מעלים תמונת השראה, מאשרים מה זוהה בעיצוב, ומקבלים זמן משוער ומחיר מומלץ לפי המחירון והתעריף שלך.
+          מעלים תמונת השראה, מאשרים מה זוהה בעיצוב, ומקבלים זמן משוער ומחיר מומלץ לפי המחירון שלך.
         </p>
         <div className="mt-6 flex items-center gap-4">
           <Link href="/signup" className={buttonVariants({ className: "h-11 px-6 text-base" })}>
@@ -86,14 +84,10 @@ export default function Home() {
                   <div className="flex justify-between items-baseline">
                     <dt className="text-muted-foreground">מחיר מומלץ</dt>
                     <dd className="font-heading text-3xl text-primary tabular-nums">
-                      {formatPrice(sample.recommendedPrice)}
+                      {formatPrice(sample.totalPrice)}
                     </dd>
                   </div>
                 </dl>
-                <p className="mt-3 text-xs text-muted-foreground">
-                  לפי תעריף לדוגמה של {formatPrice(SAMPLE_RATE)} לשעה ומחיר רצפה לדוגמה של{" "}
-                  {formatPrice(SAMPLE_MIN_PRICE)}.
-                </p>
               </div>
             </div>
           </div>

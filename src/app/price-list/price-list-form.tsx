@@ -1,10 +1,10 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { formatPrice, unitPrice, type Unit } from "@/lib/pricing";
+import { isMissing, type Unit } from "@/lib/pricing";
 import { savePriceList, type SaveState } from "./actions";
 
 export type Row = {
@@ -13,7 +13,10 @@ export type Row = {
   unit: Unit;
   price: number | null;
   minutes: number | null;
+  not_offered: boolean;
 };
+
+type Draft = { minutes: string; price: string; not_offered: boolean };
 
 const UNIT_LABEL: Record<Unit, string> = { per_set: "לסט", per_nail: "לציפורן" };
 
@@ -23,79 +26,76 @@ function toNumber(s: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-export function PriceListForm({
-  rows,
-  hourlyRate,
-  minPrice,
-}: {
-  rows: Row[];
-  hourlyRate: number | null;
-  minPrice: number | null;
-}) {
+export function PriceListForm({ rows }: { rows: Row[] }) {
   const [state, formAction, pending] = useActionState<SaveState, FormData>(savePriceList, undefined);
-  const [rate, setRate] = useState(hourlyRate?.toString() ?? "");
-  const [minutes, setMinutes] = useState<Record<number, string>>(
-    Object.fromEntries(rows.map((r) => [r.id, r.minutes?.toString() ?? ""])),
+  // Controlled, so "missing" marks update while typing and survive the post-save form reset.
+  const [drafts, setDrafts] = useState<Record<number, Draft>>(() =>
+    Object.fromEntries(
+      rows.map((r) => [
+        r.id,
+        { minutes: r.minutes?.toString() ?? "", price: r.price?.toString() ?? "", not_offered: r.not_offered },
+      ]),
+    ),
   );
+  const update = (id: number, patch: Partial<Draft>) =>
+    setDrafts((d) => ({ ...d, [id]: { ...d[id], ...patch } }));
 
-  const rateValue = toNumber(rate);
-  const missing = rows.filter((r) => toNumber(minutes[r.id]) == null);
+  const missingOf = (r: Row) => {
+    const d = drafts[r.id];
+    return isMissing({ ...r, minutes: toNumber(d.minutes), price: toNumber(d.price), not_offered: d.not_offered });
+  };
+  const anyMissing = rows.some((r) => {
+    const m = missingOf(r);
+    return m.time || m.price;
+  });
 
   return (
-    <form action={formAction} className="mt-6 space-y-6">
-      <fieldset className="grid grid-cols-2 gap-4 rounded-xl border bg-card p-4">
-        <legend className="px-1 text-sm font-medium">התעריף שלך</legend>
-        <div className="space-y-1.5">
-          <Label htmlFor="hourly_rate">תעריף לשעה (₪)</Label>
-          <Input
-            id="hourly_rate"
-            name="hourly_rate"
-            type="number"
-            inputMode="decimal"
-            min={0}
-            step="any"
-            value={rate}
-            onChange={(e) => setRate(e.target.value)}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="min_price">מחיר רצפה (₪)</Label>
-          <Input
-            id="min_price"
-            name="min_price"
-            type="number"
-            inputMode="decimal"
-            min={0}
-            step="any"
-            defaultValue={minPrice ?? ""}
-          />
-        </div>
-        {rateValue == null && (
-          <p className="col-span-2 text-sm text-warning">
-            בלי תעריף לשעה אי אפשר לחשב מחיר לרכיבים שהמחיר שלהם &quot;לפי תעריף&quot;.
-          </p>
-        )}
-      </fieldset>
+    <form
+      // Submit manually: the automatic reset after a form action unchecks controlled checkboxes.
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        startTransition(() => formAction(data));
+      }}
+      className="mt-8 space-y-5"
+    >
+      <div>
+        <h2 className="font-heading text-xl">כמה זמן לוקח לך כל דבר, וכמה הוא עולה?</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          מילאנו זמנים ממוצעים ממחירוני סלונים. שני כל אחד לקצב שלך, וסמני &apos;לא עושה&apos; על מה שלא רלוונטי.
+        </p>
+      </div>
 
-      {missing.length > 0 && (
+      {anyMissing && (
         <div role="status" className="rounded-xl bg-warning-background p-4 text-sm text-warning">
-          ל-{missing.length === 1 ? "רכיב אחד" : `${missing.length} רכיבים`} חסר זמן. צריך למלא את הזמן לפני שאפשר
-          לחשב הצעה שכוללת אותם.
+          לחלק מהפעולות חסר זמן או מחיר (מסומנות למטה). מלאי אותן כדי שנוכל לחשב.
         </div>
       )}
 
       <ul className="divide-y rounded-xl border bg-card">
         {rows.map((r) => {
-          const m = toNumber(minutes[r.id]);
-          const byRate = unitPrice({ ...r, price: null, minutes: m }, rateValue);
+          const d = drafts[r.id];
+          const missing = missingOf(r);
           return (
             <li key={r.id} className="p-4">
               <input type="hidden" name="id" value={r.id} />
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="font-medium">{r.name_he}</span>
-                <span className="text-xs text-muted-foreground">{UNIT_LABEL[r.unit]}</span>
+              <div className="flex items-center justify-between gap-3">
+                <div className={d.not_offered ? "text-muted-foreground" : undefined}>
+                  <span className="font-medium">{r.name_he}</span>{" "}
+                  <span className="text-xs text-muted-foreground">{UNIT_LABEL[r.unit]}</span>
+                </div>
+                <label className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    name={`not_offered_${r.id}`}
+                    checked={d.not_offered}
+                    onChange={(e) => update(r.id, { not_offered: e.target.checked })}
+                    className="size-4 accent-primary"
+                  />
+                  לא עושה
+                </label>
               </div>
-              <div className="mt-3 grid grid-cols-2 gap-3">
+              <div className={`mt-3 grid grid-cols-2 gap-3 ${d.not_offered ? "opacity-50" : ""}`}>
                 <div className="space-y-1">
                   <Label htmlFor={`minutes_${r.id}`} className="text-xs text-muted-foreground">
                     דקות
@@ -107,13 +107,13 @@ export function PriceListForm({
                     inputMode="numeric"
                     min={1}
                     step={1}
-                    value={minutes[r.id]}
-                    onChange={(e) => setMinutes((s) => ({ ...s, [r.id]: e.target.value }))}
-                    aria-invalid={m == null}
-                    aria-describedby={m == null ? `missing_${r.id}` : undefined}
+                    value={d.minutes}
+                    onChange={(e) => update(r.id, { minutes: e.target.value })}
+                    aria-invalid={missing.time}
+                    aria-describedby={missing.time ? `missing_time_${r.id}` : undefined}
                   />
-                  {m == null && (
-                    <p id={`missing_${r.id}`} className="text-xs font-medium text-warning">
+                  {missing.time && (
+                    <p id={`missing_time_${r.id}`} className="text-xs font-medium text-warning">
                       חסר זמן
                     </p>
                   )}
@@ -129,12 +129,16 @@ export function PriceListForm({
                     inputMode="decimal"
                     min={0}
                     step="any"
-                    defaultValue={r.price ?? ""}
-                    placeholder="לפי תעריף"
+                    value={d.price}
+                    onChange={(e) => update(r.id, { price: e.target.value })}
+                    aria-invalid={missing.price}
+                    aria-describedby={missing.price ? `missing_price_${r.id}` : undefined}
                   />
-                  <p className="text-xs text-muted-foreground">
-                    לפי תעריף: {byRate == null ? "—" : formatPrice(byRate)}
-                  </p>
+                  {missing.price && (
+                    <p id={`missing_price_${r.id}`} className="text-xs font-medium text-warning">
+                      חסר מחיר
+                    </p>
+                  )}
                 </div>
               </div>
             </li>

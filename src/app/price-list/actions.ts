@@ -17,12 +17,6 @@ export async function savePriceList(_prev: SaveState, formData: FormData): Promi
   const userId = await getUserId();
   if (!userId) return { error: "צריך להתחבר מחדש." };
 
-  const hourlyRate = parseNumber(formData.get("hourly_rate"));
-  const minPrice = parseNumber(formData.get("min_price"));
-  if (Number.isNaN(hourlyRate) || Number.isNaN(minPrice)) {
-    return { error: "התעריף ומחיר הרצפה צריכים להיות מספרים חיוביים." };
-  }
-
   const ids = formData.getAll("id").map(String);
   const rows = [];
   for (const id of ids) {
@@ -32,21 +26,13 @@ export async function savePriceList(_prev: SaveState, formData: FormData): Promi
     if (Number.isNaN(minutes) || (minutes != null && (!Number.isInteger(minutes) || minutes <= 0))) {
       return { error: "הזמן צריך להיות מספר שלם של דקות, גדול מאפס." };
     }
-    rows.push({ id: Number(id), price, minutes });
+    rows.push({ id: Number(id), price, minutes, not_offered: formData.get(`not_offered_${id}`) === "on" });
   }
 
   const supabase = await createClient();
-  const { error: profileError } = await supabase
-    .from("profiles")
-    .update({ hourly_rate: hourlyRate, min_price: minPrice })
-    .eq("id", userId);
-  if (profileError) return { error: "השמירה לא הצליחה. נסי שוב." };
-
   // RLS limits every update to the signed-in tech's own rows.
   const results = await Promise.all(
-    rows.map((r) =>
-      supabase.from("price_list").update({ price: r.price, minutes: r.minutes }).eq("id", r.id),
-    ),
+    rows.map(({ id, ...values }) => supabase.from("price_list").update(values).eq("id", id)),
   );
   if (results.some((r) => r.error)) return { error: "חלק מהשורות לא נשמרו. נסי שוב." };
 
