@@ -42,11 +42,14 @@ export function QuoteView({
   imageUrl,
   title = "ההצעה שלך",
   subtitle,
+  children,
 }: {
   quote: Priced;
   imageUrl?: string | null;
   title?: string;
   subtitle?: string;
+  /** Extra sections under the message (history: actual time, delete). */
+  children?: React.ReactNode;
 }) {
   const [message, setMessage] = useState(() => clientMessage(quote));
   const [copied, setCopied] = useState(false);
@@ -65,27 +68,29 @@ export function QuoteView({
   }
 
   return (
-    <div className="space-y-10">
+    // Desktop: photo and numbers on one side, message and actions on the other, so it all fits one screen.
+    <div className="page-wide space-y-8 md:grid md:grid-cols-2 md:items-start md:gap-12 md:space-y-0">
       <div>
         {imageUrl && (
-          <div className="photo-frame photo-melt -mx-5 mb-2 aspect-[4/3] sm:mx-0">
+          <div className="photo-frame photo-melt -mx-5 mb-1 aspect-[16/10] sm:mx-0 md:aspect-[2/1]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={imageUrl} alt="תמונת ההשראה" className="size-full object-cover" />
           </div>
         )}
-        <h2 className="text-center font-heading text-3xl">{title}</h2>
+        <h2 className="text-center font-heading text-2xl sm:text-3xl">{title}</h2>
         {subtitle && <p className="mt-1 text-center text-sm text-muted-foreground">{subtitle}</p>}
-        <div className="mb-6" />
+        <div className="mb-4" />
         <QuoteSummary quote={quote} />
       </div>
 
+      <div className="space-y-8">
       <section className="space-y-3">
         <Label htmlFor="client_message" className="eyebrow">הודעה ללקוחה</Label>
         <textarea
           id="client_message"
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          rows={5}
+          rows={4}
           className="w-full border border-border bg-beige p-4 leading-relaxed outline-none focus:border-gold"
         />
         <a
@@ -106,6 +111,8 @@ export function QuoteView({
         </div>
         <span aria-live="polite" className="sr-only">{copied ? "ההודעה הועתקה" : ""}</span>
       </section>
+      {children}
+      </div>
     </div>
   );
 }

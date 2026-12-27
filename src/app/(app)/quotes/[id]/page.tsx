@@ -45,11 +45,15 @@ async function QuoteDetail({ id }: { id: string }) {
   const treatment = treatmentName((q.corrected as { treatment?: string } | null)?.treatment);
 
   return (
-    <div className="mt-6 space-y-12">
+    <div className="mt-4 space-y-12">
       {breakdown ? (
-        <QuoteView quote={breakdown} imageUrl={signed?.signedUrl} title={treatment} subtitle={formatDate(q.created_at)} />
+        <QuoteView quote={breakdown} imageUrl={signed?.signedUrl} title={treatment} subtitle={formatDate(q.created_at)}>
+          <ActualTime quoteId={q.id} estimated={q.estimated_minutes!} initial={q.actual_minutes} />
+          <DeleteQuote quoteId={q.id} />
+        </QuoteView>
       ) : (
         // Quotes from before the breakdown was kept: totals only.
+        <>
         <div className="text-center">
           <h1 className="font-heading text-3xl">{treatment}</h1>
           <p className="mt-1 mb-6 text-sm text-muted-foreground">{formatDate(q.created_at)}</p>
@@ -66,10 +70,10 @@ async function QuoteDetail({ id }: { id: string }) {
           </dl>
           <hr className="rule-gold" />
         </div>
+        <ActualTime quoteId={q.id} estimated={q.estimated_minutes!} initial={q.actual_minutes} />
+        <DeleteQuote quoteId={q.id} />
+        </>
       )}
-
-      <ActualTime quoteId={q.id} estimated={q.estimated_minutes!} initial={q.actual_minutes} />
-      <DeleteQuote quoteId={q.id} />
     </div>
   );
 }

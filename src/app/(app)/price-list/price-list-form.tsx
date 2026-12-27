@@ -58,7 +58,7 @@ export function PriceList({ rows, welcome, title, subtitle }: { rows: Row[]; wel
   return (
     <div>
       <div className="text-center">
-        <h1 className="font-heading text-4xl">{title}</h1>
+        <h1 className="font-heading text-3xl sm:text-4xl">{title}</h1>
         <p className="mt-2 text-muted-foreground">{subtitle}</p>
         {!editing && (
           <Button variant="outline" className="mt-4 text-sm" onClick={() => { setSaved(false); setEditing(true); }}>
@@ -84,20 +84,19 @@ function MenuView({ rows, saved }: { rows: Row[]; saved: boolean }) {
   const groups = groupRows(rows.filter((r) => !r.not_offered));
   const none = <span className="text-muted-foreground/60" aria-label="חסר">—</span>;
   return (
-    <div className="mt-12 space-y-14">
+    // Desktop: the groups flow in two columns, so the whole menu fits on one screen.
+    <div className="page-wide mt-6 space-y-8 md:columns-2 md:gap-12 xl:columns-3 md:space-y-0 [&>section]:break-inside-avoid md:[&>section]:mb-7">
       <p aria-live="polite" className="sr-only">{saved ? "נשמר" : ""}</p>
       {groups.map((group) => (
         <section key={group.title}>
-          <h2 className="eyebrow mb-6 text-center">{group.title}</h2>
-          <ul className="space-y-5">
+          <h2 className="eyebrow mb-4 text-center">{group.title}</h2>
+          <ul className="space-y-3">
             {group.rows.map((r) => (
               <li key={r.id}>
                 <div className="flex items-baseline gap-3">
-                  <span>{r.name_he}</span>
-                  <span aria-hidden className="leader" />
-                  <span className="shrink-0 font-heading text-lg tabular-nums">{r.price != null ? formatPrice(r.price) : none}</span>
-                </div>
-                <p className="mt-0.5 text-xs text-muted-foreground">
+                  <span>
+                    {r.name_he}
+                    <span className="ms-2 text-xs text-muted-foreground">
                   {r.minutes != null ? (
                     formatMinutes(r.minutes)
                   ) : r.minutes_unknown && r.average_minutes != null ? (
@@ -106,7 +105,11 @@ function MenuView({ rows, saved }: { rows: Row[]; saved: boolean }) {
                     none
                   )}
                   {r.unit === "per_nail" && " · לציפורן"}
-                </p>
+                    </span>
+                  </span>
+                  <span aria-hidden className="leader" />
+                  <span className="shrink-0 font-heading text-lg tabular-nums">{r.price != null ? formatPrice(r.price) : none}</span>
+                </div>
               </li>
             ))}
           </ul>

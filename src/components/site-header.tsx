@@ -8,7 +8,7 @@ export async function SiteHeader() {
 
   return (
     <header className="border-b border-border">
-      <div className="max-w-2xl mx-auto px-5 pt-6 pb-4 flex flex-col items-center gap-4">
+      <div className="max-w-5xl mx-auto px-5 pt-4 pb-3 flex flex-col items-center gap-3 sm:flex-row sm:justify-between sm:py-4">
         <Link href="/" aria-label="SETTER, דף הבית">
           <Logo />
         </Link>
