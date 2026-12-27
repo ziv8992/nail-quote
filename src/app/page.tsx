@@ -1,14 +1,25 @@
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { SampleNailsImage } from "@/components/sample-nails-image";
-import { calculateQuote, formatMinutes, formatPrice, type QuoteLine } from "@/lib/pricing";
+import {
+  AVERAGE_TIME_LABEL,
+  averageMinutes,
+  calculateQuote,
+  formatMinutes,
+  formatPrice,
+  type QuoteLine,
+} from "@/lib/pricing";
 
-// Example only, labeled "דוגמה" on the page. Minutes are the starting values from default_times
-// (rounded averages of the sourced ranges); the prices are illustrative, as a tech would set her own.
+// Example only, labeled "דוגמה" on the page. The tech's own minutes and prices are illustrative.
+// The stone has no time of her own, so it shows the fallback: the default_times average
+// (3–20 min → 12), marked as such, exactly as a real quote would.
 const SAMPLE_LINES: QuoteLine[] = [
   { item: { name_he: "בנייה – ארוך", unit: "per_set", price: 250, minutes: 90 }, count: 1 },
-  { item: { name_he: "כרום", unit: "per_set", price: 50, minutes: 18 }, count: 1 },
-  { item: { name_he: "אבן לציפורן", unit: "per_nail", price: 10, minutes: 12 }, count: 2 },
+  { item: { name_he: "כרום", unit: "per_set", price: 50, minutes: 20 }, count: 1 },
+  {
+    item: { name_he: "אבן לציפורן", unit: "per_nail", price: 10, minutes: null, default_minutes: averageMinutes(3, 20) },
+    count: 2,
+  },
 ];
 
 export default function Home() {
@@ -69,7 +80,12 @@ export default function Home() {
                           {l.name}
                           {l.count > 1 && <span className="text-muted-foreground"> × {l.count}</span>}
                         </td>
-                        <td className="py-2 tabular-nums">{formatMinutes(l.minutes)}</td>
+                        <td className="py-2 tabular-nums">
+                          {formatMinutes(l.minutes)}
+                          {l.averageTime && (
+                            <span className="block text-xs text-warning">{AVERAGE_TIME_LABEL}</span>
+                          )}
+                        </td>
                         <td className="py-2 text-end tabular-nums">{formatPrice(l.price)}</td>
                       </tr>
                     ))}

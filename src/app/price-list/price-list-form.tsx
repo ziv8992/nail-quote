@@ -62,7 +62,7 @@ export function PriceListForm({ rows }: { rows: Row[] }) {
       <div>
         <h2 className="font-heading text-xl">כמה זמן לוקח לך כל דבר, וכמה הוא עולה?</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          מילאנו זמנים ממוצעים ממחירוני סלונים. שני כל אחד לקצב שלך, וסמני &apos;לא עושה&apos; על מה שלא רלוונטי.
+          מלאי לכל פעולה כמה זמן היא לוקחת לך וכמה היא עולה, וסמני &apos;לא עושה&apos; על מה שלא רלוונטי.
         </p>
       </div>
 
