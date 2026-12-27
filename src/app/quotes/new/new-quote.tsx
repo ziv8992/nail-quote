@@ -341,15 +341,20 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3">
-            <label className={buttonVariants({ variant: "outline", className: "h-20 cursor-pointer text-base" })}>
-              מהגלריה
-              <input type="file" accept="image/*" className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
+          <div className="space-y-2">
+            <label className={buttonVariants({ variant: "outline", className: "h-20 w-full cursor-pointer text-base" })}>
+              העלאת תמונה
+              <input
+                type="file"
+                accept="image/*"
+                aria-describedby="upload_hint"
+                className="sr-only"
+                onChange={(e) => pick(e.target.files?.[0])}
+              />
             </label>
-            <label className={buttonVariants({ variant: "outline", className: "h-20 cursor-pointer text-base" })}>
-              צילום
-              <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
-            </label>
+            <p id="upload_hint" className="text-sm text-muted-foreground">
+              התמונה שהלקוחה שלחה, מוואטסאפ, מאינסטגרם או מהגלריה
+            </p>
           </div>
         )}
       </section>

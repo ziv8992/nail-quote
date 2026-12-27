@@ -9,8 +9,10 @@ export const GEMINI_TIMEOUT_MS = 45_000;
 
 /** Why detection failed, for a clear message to the tech. */
 export class DetectionError extends Error {
-  constructor(public kind: "timeout" | "busy" | "error", cause?: unknown) {
+  kind: "timeout" | "busy" | "error";
+  constructor(kind: DetectionError["kind"], cause?: unknown) {
     super(kind, { cause });
+    this.kind = kind;
   }
 }
 
@@ -66,7 +68,10 @@ export async function detectComponents(image: Buffer, mimeType: string): Promise
     config: {
       responseMimeType: "application/json",
       responseJsonSchema: SCHEMA,
+      // temperature 0 alone still varied between runs (4 different answers in 5); a fixed seed
+      // makes the same photo give the same answer (best effort on Google's side).
       temperature: 0,
+      seed: 7,
       abortSignal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
     },
   }).catch((e: unknown) => {

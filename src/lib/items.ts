@@ -22,7 +22,7 @@ export type BuildLength = keyof typeof BUILD_LENGTHS;
  * in an inspiration photo and are never detected.
  */
 export const DETECTABLE: Record<string, { perNail: boolean; describe: string }> = {
-  shape_change: { perNail: false, describe: "Nails shaped almond, stiletto or coffin (not square/round)" },
+  shape_change: { perNail: false, describe: "" }, // manual only: the shape in a photo says little about the work needed
   nail_art_simple: { perNail: false, describe: "Simple hand-painted art: dots, thin lines, single accent color, basic shapes" },
   nail_art_medium: { perNail: false, describe: "Moderate hand-painted art: multiple colors, basic designs like small flowers or hearts" },
   nail_art_complex: { perNail: false, describe: "Complex hand-painted art: intricate, detailed illustrations, multiple techniques per nail" },
@@ -40,10 +40,10 @@ export const DETECTABLE: Record<string, { perNail: boolean; describe: string }> 
   aura: { perNail: false, describe: "Aura / airbrush: soft glowing blurred color in the center" },
   stone: { perNail: true, describe: "Rhinestones, crystals or gems glued on the nail. Count the NAILS that have them." },
   charms_3d: { perNail: true, describe: "3D charms or sculpted 3D elements. Count the NAILS that have them." },
-  nail_repair: { perNail: true, describe: "" }, // never sent to the model; listed only so the tech can add it
+  nail_repair: { perNail: true, describe: "" }, // manual only
 };
 
-/** Keys the model is allowed to return. */
+/** Keys the model is allowed to return (items with an empty describe can only be added by hand). */
 export const MODEL_KEYS = Object.entries(DETECTABLE)
   .filter(([, v]) => v.describe)
   .map(([k]) => k);
