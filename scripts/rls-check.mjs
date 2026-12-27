@@ -54,6 +54,37 @@ check("B can read default_times (27)", bDefaults.data?.length === 27, bDefaults.
 const bDefaultsUpdate = await b.from("default_times").update({ min_minutes: 1 }).eq("key", "gel_polish").select();
 check("B cannot change default_times", !!bDefaultsUpdate.error || bDefaultsUpdate.data.length === 0, bDefaultsUpdate.error?.code ?? bDefaultsUpdate.data.length);
 
+// Quotes: A's quote is invisible and unchangeable for B
+const aQuote = await a.from("quotes").insert({ image_path: `${aId}/rls-test.jpg`, ai_detected: { test: true } }).select("id").single();
+check("A can create own quote", !aQuote.error, aQuote.error?.code ?? "ok");
+const bReadsQuote = await b.from("quotes").select("id").eq("id", aQuote.data?.id ?? -1);
+check("B cannot read A's quote", (bReadsQuote.data ?? []).length === 0, (bReadsQuote.data ?? []).length);
+const bUpdatesQuote = await b.from("quotes").update({ corrected: { hacked: true } }).eq("id", aQuote.data?.id ?? -1).select();
+check("B cannot update A's quote", (bUpdatesQuote.data ?? []).length === 0, (bUpdatesQuote.data ?? []).length);
+await a.from("quotes").delete().eq("id", aQuote.data?.id ?? -1);
+
+// Storage: private bucket, own folder only
+const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+const aPath = `${aId}/rls-test.jpg`;
+const aUpload = await a.storage.from("inspiration").upload(aPath, bytes, { contentType: "image/jpeg", upsert: true });
+check("A can upload to own folder", !aUpload.error, aUpload.error?.message ?? "ok");
+const aIntoB = await a.storage.from("inspiration").upload(`${bId}/rls-test.jpg`, bytes, { contentType: "image/jpeg" });
+check("A cannot upload into B's folder", !!aIntoB.error, aIntoB.error?.message);
+const badType = await a.storage.from("inspiration").upload(`${aId}/rls-test.txt`, new TextEncoder().encode("x"), { contentType: "text/plain" });
+check("text file rejected by bucket", !!badType.error, badType.error?.message);
+const bDownload = await b.storage.from("inspiration").download(aPath);
+check("B cannot download A's photo", !!bDownload.error, bDownload.error?.message ?? "downloaded!");
+const bList = await b.storage.from("inspiration").list(aId);
+check("B cannot list A's folder", (bList.data ?? []).length === 0, (bList.data ?? []).length);
+await b.storage.from("inspiration").remove([aPath]);
+const stillThere = await a.storage.from("inspiration").download(aPath);
+check("B cannot delete A's photo", !stillThere.error, stillThere.error?.message ?? "ok");
+const anonDownload = await anon.storage.from("inspiration").download(aPath);
+check("anon cannot download photos", !!anonDownload.error, anonDownload.error?.message ?? "downloaded!");
+const aDownload = await a.storage.from("inspiration").download(aPath);
+check("A can download own photo", !aDownload.error, aDownload.error?.message ?? "ok");
+await a.storage.from("inspiration").remove([aPath]);
+
 const aAfter = await a.from("price_list").select("id, price").eq("id", aRowId).single();
 check("A's row unchanged", aAfter.data && aAfter.data.price === aPriceBefore, `${aPriceBefore} -> ${aAfter.data?.price}`);
 

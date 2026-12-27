@@ -14,6 +14,7 @@ export async function SiteHeader() {
         <nav className="flex items-center gap-4 text-sm">
           {userId ? (
             <>
+              <Link href="/quotes/new" className="text-primary font-medium">הצעה חדשה</Link>
               <Link href="/price-list" className="hover:text-primary">המחירון שלי</Link>
               <form action={signOut}>
                 <button type="submit" className="text-muted-foreground hover:text-foreground">

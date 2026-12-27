@@ -104,3 +104,31 @@
     @apply font-sans;
   }
 }
+/* Waiting screen for detection: a soft scan line over the photo, and a fade for each sentence. */
+.scan-line {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 22%;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in oklab, var(--primary) 28%, transparent) 85%,
+    color-mix(in oklab, var(--primary) 70%, white)
+  );
+  animation: scan 2.4s ease-in-out infinite alternate;
+}
+@keyframes scan {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(455%); }
+}
+.wait-message {
+  animation: wait-in 0.4s ease-out;
+}
+@keyframes wait-in {
+  from { opacity: 0.25; transform: translateY(4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scan-line { animation: none; top: auto; bottom: 0; height: 3px; background: var(--primary); }
+  .wait-message { animation: none; }
+}

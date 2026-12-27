@@ -5,7 +5,7 @@
 ## הרצה מקומית
 
 1. `npm install`
-2. קובץ `.env.local` עם `NEXT_PUBLIC_SUPABASE_URL` ו-`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (פרויקט Supabase `nail-quote`).
+2. קובץ `.env.local` עם `NEXT_PUBLIC_SUPABASE_URL` ו-`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (פרויקט Supabase `nail-quote`), ו-`GEMINI_API_KEY` (מפתח חינמי מ-Google AI Studio, בצד השרת בלבד).
 3. `npm run dev`
 
 ## מסד נתונים
