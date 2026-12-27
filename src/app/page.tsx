@@ -22,20 +22,14 @@ function HeroText() {
 export default function Home() {
   return (
     <main className="flex-1">
-      {/* Phones: full-screen video, logo on top, white fade with the text at the bottom.
-          Desktop: split screen, video on one half, text on the other. */}
-      <section className="relative h-[100svh] min-h-[600px] lg:grid lg:grid-cols-2">
-        <HeroVideo className="absolute inset-0 lg:relative lg:h-full" />
+      {/* Full-screen video at every size, logo on top, white fade with the text at the bottom. */}
+      <section className="relative h-[100svh] min-h-[600px]">
+        <HeroVideo className="absolute inset-0" />
 
-        <div className="hero-top absolute inset-x-0 top-0 flex justify-center pt-8 pb-16 lg:hidden">
+        <div className="hero-top absolute inset-x-0 top-0 flex justify-center pt-8 pb-16">
           <Logo />
         </div>
-        <div className="hero-fade absolute inset-x-0 bottom-0 px-6 pt-40 pb-10 lg:hidden">
-          <HeroText />
-        </div>
-
-        <div className="hidden h-full flex-col items-center justify-center gap-16 px-10 lg:flex">
-          <Logo size="lg" />
+        <div className="hero-fade absolute inset-x-0 bottom-0 px-6 pt-40 pb-10 lg:pb-16">
           <HeroText />
         </div>
       </section>
