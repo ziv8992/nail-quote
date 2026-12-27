@@ -213,4 +213,4 @@
 
 /* Home hero: white gradient under the text on phones. */
 .hero-fade { background: linear-gradient(to bottom, transparent 0%, rgb(255 255 255 / 0.85) 38%, #fff 62%); }
-.hero-top { background: linear-gradient(to bottom, rgb(255 255 255 / 0.75), transparent); }
+.hero-top { background: linear-gradient(to bottom, rgb(255 255 255 / 0.9) 35%, transparent); }

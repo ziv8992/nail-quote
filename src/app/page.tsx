@@ -4,22 +4,6 @@ import { HeroVideo } from "@/components/hero-video";
 import { Logo } from "@/components/logo";
 import { buttonVariants } from "@/components/ui/button";
 
-/** One quiet line under the buttons: a real example photo, framed, and the example quote, labeled "דוגמה". */
-function SampleLine() {
-  return (
-    <p className="mt-8 flex items-center justify-center gap-3 text-start text-xs text-muted-foreground">
-      <span className="photo-frame photo-frame-sm h-12 w-10 shrink-0">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/example-nails.jpg" alt="ציפורניים לדוגמה" className="size-full object-cover" />
-      </span>
-      <span>
-        <span className="eyebrow me-1">דוגמה:</span>
-        {"לק ג'ל + ציור פשוט · זמן משוער שעה ורבע · 160 ₪"}
-      </span>
-    </p>
-  );
-}
-
 function HeroText() {
   return (
     <div className="mx-auto max-w-sm text-center">
@@ -31,7 +15,6 @@ function HeroText() {
       <Link href="/login" className="link-gold mt-5 inline-block text-sm">
         כניסה
       </Link>
-      <SampleLine />
     </div>
   );
 }
