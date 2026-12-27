@@ -2,7 +2,8 @@
 
 import { DetectionError, detectComponents, GEMINI_MODEL } from "@/lib/gemini";
 import { ART_LEVELS, BUILD_LENGTHS, DETECTABLE, type DetectedItem } from "@/lib/items";
-import { averageMinutes, calculateQuote, type PriceItem, type QuoteResult } from "@/lib/pricing";
+import { averageMinutes, calculateQuote, type PriceItem, type Priced } from "@/lib/pricing";
+import { redirect } from "next/navigation";
 import { createClient, getUserId } from "@/lib/supabase/server";
 
 const BASE_KEYS = new Set<string>(["gel_polish", "gel_fill", ...Object.keys(BUILD_LENGTHS)]);
@@ -75,7 +76,7 @@ export async function openManual(imagePath: string): Promise<DetectResult> {
 /** A confirmed component she still has to fill in before the quote can be calculated. */
 export type MissingValue = { item_key: string; name: string; perNail: boolean; needPrice: boolean; needMinutes: boolean };
 
-export type Priced = Extract<QuoteResult, { ok: true }>;
+export type { Priced };
 
 export type PriceOutcome =
   | { ok: true; quote: Priced }
@@ -135,7 +136,8 @@ export async function completeQuote(quoteId: number, entries: Entry[]): Promise<
 
 /**
  * Builds the quote lines from the confirmed list, her price list and default_times, applies values she
- * typed, and runs calculateQuote. When it can be calculated, saves estimated_minutes and price.
+ * typed, and runs calculateQuote. When it can be calculated, saves estimated_minutes, price and the breakdown
+ * (so history shows what was quoted, even after her price list changes).
  */
 async function priceQuote(quoteId: number, entries: Entry[]): Promise<PriceOutcome> {
   const supabase = await createClient();
@@ -199,8 +201,48 @@ async function priceQuote(quoteId: number, entries: Entry[]): Promise<PriceOutco
 
   const { error } = await supabase
     .from("quotes")
-    .update({ estimated_minutes: result.totalMinutes, price: result.totalPrice })
+    .update({ estimated_minutes: result.totalMinutes, price: result.totalPrice, breakdown: result })
     .eq("id", quoteId);
   if (error) return { ok: false, error: "לא הצלחנו לשמור את ההצעה. נסי שוב." };
   return { ok: true, quote: result };
+}
+
+/** "כמה זמן זה לקח בפועל?": saved on her own priced quote only (RLS). */
+export async function saveActualMinutes(quoteId: number, minutes: number): Promise<{ ok: true } | { ok: false; error: string }> {
+  const userId = await getUserId();
+  if (!userId) return { ok: false, error: "צריך להתחבר מחדש." };
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > 600) {
+    return { ok: false, error: "זמן צריך להיות מספר שלם של דקות, בין 1 ל-600." };
+  }
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("quotes")
+    .update({ actual_minutes: minutes })
+    .eq("id", quoteId)
+    .not("estimated_minutes", "is", null)
+    .select("id");
+  if (error || !data?.length) return { ok: false, error: "השמירה לא הצליחה. נסי שוב." };
+  return { ok: true };
+}
+
+/** Deletes her quote, then its photo from Storage unless another quote of hers still uses it. */
+export async function deleteQuote(quoteId: number): Promise<{ ok: false; error: string }> {
+  const userId = await getUserId();
+  if (!userId) return { ok: false, error: "צריך להתחבר מחדש." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("quotes").delete().eq("id", quoteId).select("image_path");
+  if (error || !data?.length) return { ok: false, error: "המחיקה לא הצליחה. נסי שוב." };
+
+  const imagePath = data[0].image_path as string | null;
+  if (imagePath) {
+    const { count } = await supabase
+      .from("quotes")
+      .select("id", { count: "exact", head: true })
+      .eq("image_path", imagePath);
+    if (!count) {
+      const { error: removeError } = await supabase.storage.from("inspiration").remove([imagePath]);
+      if (removeError) console.error("Photo not removed from Storage:", imagePath, removeError);
+    }
+  }
+  redirect("/quotes");
 }

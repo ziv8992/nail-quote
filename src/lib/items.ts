@@ -16,6 +16,13 @@ export const BUILD_LENGTHS = {
 } as const;
 export type BuildLength = keyof typeof BUILD_LENGTHS;
 
+/** The confirmed base treatment as shown in history: "לק ג'ל", "מילוי", "בנייה – ארוך". */
+export function treatmentName(key: string | undefined): string {
+  if (!key) return "";
+  if (key in BUILD_LENGTHS) return `${TREATMENTS.build} – ${BUILD_LENGTHS[key as BuildLength]}`;
+  return TREATMENTS[key as Treatment] ?? "";
+}
+
 /**
  * Design components the AI may report, with an English description for the model.
  * Base services (gel polish, builds, fill, removal, cuticle care, repair) are not visible

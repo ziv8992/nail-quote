@@ -46,6 +46,8 @@ export type QuoteResult =
       usesAverageTime: boolean;
     };
 
+export type Priced = Extract<QuoteResult, { ok: true }>;
+
 /** Refuses to calculate while an identified, offered component has no time at all or no price. */
 export function calculateQuote(lines: QuoteLine[]): QuoteResult {
   const offered = lines.filter((l) => !l.item.not_offered);
@@ -70,6 +72,31 @@ export function calculateQuote(lines: QuoteLine[]): QuoteResult {
     totalPrice: out.reduce((s, l) => s + l.price, 0),
     usesAverageTime: out.some((l) => l.averageTime),
   };
+}
+
+/** One finished treatment: "לקח 15 דק' יותר מהמשוער". */
+export function actualVsEstimate(actual: number, estimated: number): string {
+  const diff = actual - estimated;
+  if (diff === 0) return "לקח כמו הזמן המשוער";
+  return `לקח ${formatMinutes(Math.abs(diff))} ${diff > 0 ? "יותר" : "פחות"} מהמשוער`;
+}
+
+/** Minimum finished treatments (with actual time) before the history shows an average. */
+export const MIN_FOR_AVERAGE = 3;
+
+/**
+ * Average minutes she finishes after (+) or before (-) the estimate, rounded; the "time accuracy" KPI.
+ * Null until there are MIN_FOR_AVERAGE quotes with an actual time.
+ */
+export function averageDeviation(quotes: { estimated_minutes: number; actual_minutes: number | null }[]): number | null {
+  const done = quotes.filter((q) => q.actual_minutes != null);
+  if (done.length < MIN_FOR_AVERAGE) return null;
+  return Math.round(done.reduce((s, q) => s + (q.actual_minutes! - q.estimated_minutes), 0) / done.length);
+}
+
+export function deviationSummary(avg: number): string {
+  if (avg === 0) return "בממוצע את מסיימת בזמן המשוער";
+  return `בממוצע את מסיימת ${formatMinutes(Math.abs(avg))} ${avg > 0 ? "אחרי" : "לפני"} ההערכה`;
 }
 
 export function formatMinutes(total: number): string {

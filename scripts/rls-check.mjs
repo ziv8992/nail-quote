@@ -61,7 +61,13 @@ const bReadsQuote = await b.from("quotes").select("id").eq("id", aQuote.data?.id
 check("B cannot read A's quote", (bReadsQuote.data ?? []).length === 0, (bReadsQuote.data ?? []).length);
 const bUpdatesQuote = await b.from("quotes").update({ corrected: { hacked: true } }).eq("id", aQuote.data?.id ?? -1).select();
 check("B cannot update A's quote", (bUpdatesQuote.data ?? []).length === 0, (bUpdatesQuote.data ?? []).length);
-await a.from("quotes").delete().eq("id", aQuote.data?.id ?? -1);
+const bActual = await b.from("quotes").update({ actual_minutes: 5 }).eq("id", aQuote.data?.id ?? -1).select();
+check("B cannot set actual time on A's quote", (bActual.data ?? []).length === 0, (bActual.data ?? []).length);
+await b.from("quotes").delete().eq("id", aQuote.data?.id ?? -1);
+const quoteStill = await a.from("quotes").select("id").eq("id", aQuote.data?.id ?? -1);
+check("B cannot delete A's quote", (quoteStill.data ?? []).length === 1, (quoteStill.data ?? []).length);
+const aDeletes = await a.from("quotes").delete().eq("id", aQuote.data?.id ?? -1).select("id");
+check("A can delete own quote", (aDeletes.data ?? []).length === 1, (aDeletes.data ?? []).length);
 
 // Storage: private bucket, own folder only
 const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
@@ -81,6 +87,12 @@ const stillThere = await a.storage.from("inspiration").download(aPath);
 check("B cannot delete A's photo", !stillThere.error, stillThere.error?.message ?? "ok");
 const anonDownload = await anon.storage.from("inspiration").download(aPath);
 check("anon cannot download photos", !!anonDownload.error, anonDownload.error?.message ?? "downloaded!");
+const bSign = await b.storage.from("inspiration").createSignedUrl(aPath, 60);
+check("B cannot get a signed link to A's photo", !bSign.data?.signedUrl, bSign.error?.message ?? "signed!");
+const anonSign = await anon.storage.from("inspiration").createSignedUrl(aPath, 60);
+check("anon cannot get a signed link", !anonSign.data?.signedUrl, anonSign.error?.message ?? "signed!");
+const aSign = await a.storage.from("inspiration").createSignedUrl(aPath, 60);
+check("A can get a signed link to own photo", !!aSign.data?.signedUrl, aSign.error?.message ?? "ok");
 const aDownload = await a.storage.from("inspiration").download(aPath);
 check("A can download own photo", !aDownload.error, aDownload.error?.message ?? "ok");
 await a.storage.from("inspiration").remove([aPath]);
