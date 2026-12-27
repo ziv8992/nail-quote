@@ -4,7 +4,7 @@ import { SiteHeader } from "@/components/site-header";
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <Suspense fallback={<div className="h-24" />}>
+      <Suspense fallback={<div className="h-32" />}>
         <SiteHeader />
       </Suspense>
       {/* Pages with a two-column desktop layout mark themselves with .page-wide. */}

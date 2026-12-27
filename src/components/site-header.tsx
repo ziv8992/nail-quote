@@ -9,7 +9,7 @@ export async function SiteHeader() {
   return (
     <header className="border-b border-border">
       {/* Logo centered on every page, menu centered under it. */}
-      <div className="max-w-5xl mx-auto px-5 pt-4 pb-3 flex flex-col items-center gap-3">
+      <div className="max-w-5xl mx-auto px-5 pt-3 pb-3 flex flex-col items-center gap-2.5">
         <Link href="/" aria-label="SETTER, דף הבית">
           <Logo />
         </Link>

@@ -26,8 +26,8 @@ export default function Home() {
       <section className="relative h-[100svh] min-h-[600px]">
         <HeroVideo className="absolute inset-0" />
 
-        <div className="hero-top absolute inset-x-0 top-0 flex justify-center pt-8 pb-16">
-          <Logo />
+        <div className="hero-top absolute inset-x-0 top-0 flex justify-center pt-6 pb-20">
+          <Logo size="lg" />
         </div>
         <div className="hero-fade absolute inset-x-0 bottom-0 px-6 pt-40 pb-10 lg:pb-16">
           <HeroText />
