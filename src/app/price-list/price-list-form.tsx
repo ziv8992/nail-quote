@@ -2,13 +2,13 @@
 
 import { startTransition, useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { PRICE_GROUPS } from "@/lib/items";
 import { isMissing, type Unit } from "@/lib/pricing";
 import { savePriceList, type SaveState } from "./actions";
 
 export type Row = {
   id: number;
+  item_key: string;
   name_he: string;
   unit: Unit;
   price: number | null;
@@ -18,12 +18,32 @@ export type Row = {
 
 type Draft = { minutes: string; price: string; not_offered: boolean };
 
-const UNIT_LABEL: Record<Unit, string> = { per_set: "לסט", per_nail: "לציפורן" };
-
 function toNumber(s: string): number | null {
   if (s.trim() === "") return null;
   const n = Number(s);
   return Number.isFinite(n) ? n : null;
+}
+
+/** Rows split into the page's groups; anything not listed lands in the last group. */
+function groupRows(rows: Row[]) {
+  const last = PRICE_GROUPS.length - 1;
+  const groups = PRICE_GROUPS.map((g) => ({ title: g.title, rows: [] as Row[] }));
+  for (const r of rows) {
+    const i = PRICE_GROUPS.findIndex((g) => g.keys.includes(r.item_key));
+    groups[i === -1 ? last : i].rows.push(r);
+  }
+  return groups.filter((g) => g.rows.length);
+}
+
+const fieldClass =
+  "w-full min-w-0 rounded-none border-0 border-b border-border bg-transparent px-0 py-1.5 text-base tabular-nums outline-none transition-colors focus:border-primary disabled:opacity-60";
+
+function MissingDot({ id, label }: { id: string; label: string }) {
+  return (
+    <span id={id} title={label} className="size-1.5 shrink-0 rounded-full bg-warning">
+      <span className="sr-only">{label}</span>
+    </span>
+  );
 }
 
 export function PriceListForm({ rows }: { rows: Row[] }) {
@@ -51,13 +71,13 @@ export function PriceListForm({ rows }: { rows: Row[] }) {
 
   return (
     <form
-      // Submit manually: the automatic reset after a form action unchecks controlled checkboxes.
+      // Submit manually: the automatic reset after a form action would clear the controlled values.
       onSubmit={(e) => {
         e.preventDefault();
         const data = new FormData(e.currentTarget);
         startTransition(() => formAction(data));
       }}
-      className="mt-8 space-y-5"
+      className="mt-8 space-y-6"
     >
       <div>
         <h2 className="font-heading text-xl">כמה זמן לוקח לך כל דבר, וכמה הוא עולה?</h2>
@@ -69,84 +89,101 @@ export function PriceListForm({ rows }: { rows: Row[] }) {
       {anyMissing && (
         <div role="status" className="rounded-xl bg-warning-background p-4 text-sm text-warning">
           לחלק מהפעולות חסר זמן או מחיר (מסומנות למטה). מלאי אותן כדי שנוכל לחשב.
+          <span className="mt-1 flex items-center gap-1.5 text-xs">
+            <span aria-hidden className="size-1.5 rounded-full bg-warning" /> = חסר
+          </span>
         </div>
       )}
 
-      <ul className="divide-y rounded-xl border bg-card">
-        {rows.map((r) => {
-          const d = drafts[r.id];
-          const missing = missingOf(r);
-          return (
-            <li key={r.id} className="p-4">
-              <input type="hidden" name="id" value={r.id} />
-              <div className="flex items-center justify-between gap-3">
-                <div className={d.not_offered ? "text-muted-foreground" : undefined}>
-                  <span className="font-medium">{r.name_he}</span>{" "}
-                  <span className="text-xs text-muted-foreground">{UNIT_LABEL[r.unit]}</span>
-                </div>
-                <label className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
-                  <input
-                    type="checkbox"
-                    name={`not_offered_${r.id}`}
-                    checked={d.not_offered}
-                    onChange={(e) => update(r.id, { not_offered: e.target.checked })}
-                    className="size-4 accent-primary"
-                  />
-                  לא עושה
-                </label>
-              </div>
-              <div className={`mt-3 grid grid-cols-2 gap-3 ${d.not_offered ? "opacity-50" : ""}`}>
-                <div className="space-y-1">
-                  <Label htmlFor={`minutes_${r.id}`} className="text-xs text-muted-foreground">
-                    דקות
-                  </Label>
-                  <Input
-                    id={`minutes_${r.id}`}
-                    name={`minutes_${r.id}`}
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    step={1}
-                    value={d.minutes}
-                    onChange={(e) => update(r.id, { minutes: e.target.value })}
-                    aria-invalid={missing.time}
-                    aria-describedby={missing.time ? `missing_time_${r.id}` : undefined}
-                  />
-                  {missing.time && (
-                    <p id={`missing_time_${r.id}`} className="text-xs font-medium text-warning">
-                      חסר זמן
-                    </p>
-                  )}
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor={`price_${r.id}`} className="text-xs text-muted-foreground">
-                    מחיר (₪)
-                  </Label>
-                  <Input
-                    id={`price_${r.id}`}
-                    name={`price_${r.id}`}
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    step="any"
-                    value={d.price}
-                    onChange={(e) => update(r.id, { price: e.target.value })}
-                    aria-invalid={missing.price}
-                    aria-describedby={missing.price ? `missing_price_${r.id}` : undefined}
-                  />
-                  {missing.price && (
-                    <p id={`missing_price_${r.id}`} className="text-xs font-medium text-warning">
-                      חסר מחיר
-                    </p>
-                  )}
-                </div>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      <table className="w-full table-fixed border-collapse">
+        <colgroup>
+          <col />
+          <col className="w-[4.5rem]" />
+          <col className="w-[5.5rem]" />
+          <col className="w-[4.25rem]" />
+        </colgroup>
+        <thead>
+          <tr className="text-xs text-muted-foreground">
+            <th scope="col" className="pb-2 text-start font-normal">רכיב</th>
+            <th scope="col" className="pb-2 ps-3 text-start font-normal">דקות</th>
+            <th scope="col" className="pb-2 ps-3 text-start font-normal">מחיר (₪)</th>
+            <th scope="col" className="pb-2 font-normal"><span className="sr-only">לא עושה</span></th>
+          </tr>
+        </thead>
+        {groupRows(rows).map((group) => (
+          <tbody key={group.title}>
+            <tr>
+              <th scope="colgroup" colSpan={4} className="pt-8 pb-1 text-start text-xs font-medium text-muted-foreground">
+                {group.title}
+              </th>
+            </tr>
+            {group.rows.map((r) => {
+              const d = drafts[r.id];
+              const missing = missingOf(r);
+              const dim = d.not_offered ? "opacity-40" : "";
+              return (
+                <tr key={r.id} className="border-b border-border/70">
+                  <td className={`py-4 pe-2 align-middle ${dim}`}>
+                    <input type="hidden" name="id" value={r.id} />
+                    {d.not_offered && <input type="hidden" name={`not_offered_${r.id}`} value="on" />}
+                    <span id={`name_${r.id}`}>{r.name_he}</span>
+                    {r.unit === "per_nail" && <span className="block text-xs text-muted-foreground">לציפורן</span>}
+                  </td>
+                  <td className={`py-4 ps-3 align-middle ${dim}`}>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        name={`minutes_${r.id}`}
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        step={1}
+                        value={d.minutes}
+                        onChange={(e) => update(r.id, { minutes: e.target.value })}
+                        aria-label={`דקות: ${r.name_he}`}
+                        aria-describedby={missing.time ? `missing_time_${r.id}` : undefined}
+                        className={fieldClass}
+                      />
+                      {missing.time && <MissingDot id={`missing_time_${r.id}`} label="חסר זמן" />}
+                    </div>
+                  </td>
+                  <td className={`py-4 ps-3 align-middle ${dim}`}>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        name={`price_${r.id}`}
+                        type="number"
+                        inputMode="decimal"
+                        min={0}
+                        step="any"
+                        value={d.price}
+                        onChange={(e) => update(r.id, { price: e.target.value })}
+                        aria-label={`מחיר: ${r.name_he}`}
+                        aria-describedby={missing.price ? `missing_price_${r.id}` : undefined}
+                        className={fieldClass}
+                      />
+                      {missing.price && <MissingDot id={`missing_price_${r.id}`} label="חסר מחיר" />}
+                    </div>
+                  </td>
+                  <td className="py-4 ps-2 text-end align-middle">
+                    <button
+                      type="button"
+                      aria-pressed={d.not_offered}
+                      aria-label={`לא עושה: ${r.name_he}`}
+                      onClick={() => update(r.id, { not_offered: !d.not_offered })}
+                      className={`rounded text-xs underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring ${
+                        d.not_offered ? "font-medium text-foreground underline" : "text-muted-foreground"
+                      }`}
+                    >
+                      לא עושה
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        ))}
+      </table>
 
-      <div className="sticky bottom-0 -mx-4 border-t bg-background/95 px-4 py-3 backdrop-blur flex items-center gap-4">
+      <div className="sticky bottom-0 -mx-4 flex items-center gap-4 border-t bg-background/95 px-4 py-3 backdrop-blur">
         <Button type="submit" className="h-11 px-8" disabled={pending}>
           {pending ? "שומרת…" : "שמירת המחירון"}
         </Button>

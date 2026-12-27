@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { cn } from "cn";
-import { BUILD_LENGTHS, DETECTABLE, TREATMENTS, treatmentKey, type BuildLength, type Treatment } from "@/lib/items";
+import { ART_LEVELS, BUILD_LENGTHS, DETECTABLE, TREATMENTS, treatmentKey, type BuildLength, type Treatment } from "@/lib/items";
 import { createClient } from "@/lib/supabase/client";
 import { QuoteResult } from "./quote-result";
 import { detect, openManual, saveConfirmation, type DetectResult, type PriceOutcome } from "../actions";
@@ -50,6 +50,13 @@ function Detecting({ preview }: { preview: string | null }) {
     </div>
   );
 }
+
+const ART_LABEL: Record<(typeof ART_LEVELS)[number], string> = {
+  nail_art_simple: "פשוט",
+  nail_art_medium: "בינוני",
+  nail_art_complex: "מורכב",
+};
+const isArt = (key: string) => (ART_LEVELS as readonly string[]).includes(key);
 
 const MAX_SIDE = 2048;
 const MAX_UPLOAD = 5 * 1024 * 1024; // the Storage bucket limit
@@ -200,7 +207,11 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
     setStep("result");
   }
 
-  const addable = Object.keys(DETECTABLE).filter((k) => offered(k) && !rows.some((r) => r.item_key === k));
+  const hasArt = rows.some((r) => isArt(r.item_key));
+  const addable = Object.keys(DETECTABLE).filter(
+    (k) => offered(k) && !rows.some((r) => r.item_key === k) && !(hasArt && isArt(k)),
+  );
+  const artLevels = ART_LEVELS.filter(offered);
   const treatmentText = treatment
     ? treatment === "build" && length
       ? `${TREATMENTS.build} – ${BUILD_LENGTHS[length]}`
@@ -262,8 +273,9 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
           <ul className="divide-y rounded-xl border bg-card">
             {rows.map((r, idx) => {
               const opt = byKey.get(r.item_key)!;
+              const art = isArt(r.item_key);
               return (
-                <li key={r.item_key} className="flex items-center gap-3 p-4">
+                <li key={art ? "art" : r.item_key} className="flex flex-wrap items-center gap-3 p-4">
                   <input
                     id={`row_${r.item_key}`}
                     type="checkbox"
@@ -272,13 +284,36 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
                     className="size-5 accent-primary"
                   />
                   <label htmlFor={`row_${r.item_key}`} className={`flex-1 ${r.checked ? "" : "text-muted-foreground line-through"}`}>
-                    {opt.name}
+                    {art ? "ציור" : opt.name}
                     {r.lowConfidence && (
                       <span className="ms-2 rounded-full bg-warning-background px-2 py-0.5 text-xs font-medium text-warning">
                         כדאי לבדוק
                       </span>
                     )}
                   </label>
+                  {art && (
+                    <div role="radiogroup" aria-label="רמת הציור" className="flex overflow-hidden rounded-lg border">
+                      {artLevels.map((level) => (
+                        <label
+                          key={level}
+                          className="flex h-9 min-w-16 cursor-pointer items-center justify-center border-s px-3 text-sm first:border-s-0 has-checked:bg-primary has-checked:text-primary-foreground has-checked:font-medium has-disabled:cursor-not-allowed has-disabled:opacity-50 has-focus-visible:ring-2 has-focus-visible:ring-ring"
+                        >
+                          <input
+                            type="radio"
+                            name="art_level"
+                            value={level}
+                            checked={r.item_key === level}
+                            disabled={!r.checked}
+                            onChange={() =>
+                              setRows((all) => all.map((x, i) => (i === idx ? { ...x, item_key: level, lowConfidence: false } : x)))
+                            }
+                            className="sr-only"
+                          />
+                          {ART_LABEL[level]}
+                        </label>
+                      ))}
+                    </div>
+                  )}
                   {opt.perNail && (
                     <div className="flex items-center gap-2">
                       <Label htmlFor={`count_${r.item_key}`} className="text-xs text-muted-foreground">

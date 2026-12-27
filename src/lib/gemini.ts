@@ -1,6 +1,6 @@
 import "server-only";
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
-import { CONFIDENCE, DETECTABLE, MODEL_KEYS, type DetectedItem } from "@/lib/items";
+import { ART_LEVELS, CONFIDENCE, DETECTABLE, MODEL_KEYS, type DetectedItem } from "@/lib/items";
 
 // Free-tier Gemini model with image input. gemini-helium was tried first: under load it took
 // 2.5 minutes or returned 503; 3.5 Flash-Lite answers the same task in about a second.
@@ -47,6 +47,7 @@ Rules:
 - Report each component at most once.
 - Stones and pearls are "stone", never "charms_3d". Use "charms_3d" only for a large sculpted or glued 3D element.
 - Use "french" only for an even tip line in one solid color. A drawing or pattern at the tip is not french.
+- Art levels judge the painting only; french, chrome, stones etc. are separate items. Report at most one art level.
 - count: for "(per nail)" components, the number of nails in the photo that have it (1-10). For all others, 1.
 - confidence: "high" when clearly visible and the type is clear; "medium" or "low" when it is clearly there but the exact type is less certain (e.g. medium vs complex art).
 - If the photo does not show nails, return an empty items list.`;
@@ -54,13 +55,41 @@ Rules:
 
 export type Detection = { raw: unknown; items: DetectedItem[] };
 
-/** Sends the image to Gemini and returns its answer, validated against the closed list. */
+/** Waits after a 503 before trying again; two retries at most. */
+const BUSY_RETRY_DELAYS_MS = [1500, 3000];
+
+const sleep = (ms: number, signal: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    if (signal.aborted) return reject(signal.reason);
+    const id = setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => { clearTimeout(id); reject(signal.reason); }, { once: true });
+  });
+
+function classify(e: unknown): DetectionError {
+  if (e instanceof DetectionError) return e;
+  const text = String((e as Error)?.message ?? e);
+  if ((e as Error)?.name === "TimeoutError" || (e as Error)?.name === "AbortError" || /aborted|timed? ?out/i.test(text)) {
+    return new DetectionError("timeout", e);
+  }
+  if (/\b(503|429)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded/i.test(text)) return new DetectionError("busy", e);
+  return new DetectionError("error", e);
+}
+
+/** A 503 / "high demand" is worth retrying; a 429 (quota) is not, retrying it only spends more quota. */
+const isOverloaded = (e: DetectionError) =>
+  e.kind === "busy" && /\b503\b|UNAVAILABLE|high demand|overloaded/i.test(String((e.cause as Error)?.message ?? e.cause));
+
+/**
+ * Sends the image to Gemini and returns its answer, validated against the closed list.
+ * On a 503 it waits briefly and tries again (twice at most), all within one GEMINI_TIMEOUT_MS budget.
+ */
 export async function detectComponents(image: Buffer, mimeType: string): Promise<Detection> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("GEMINI_API_KEY is not set");
 
   const ai = new GoogleGenAI({ apiKey });
-  const response = await ai.models.generateContent({
+  const signal = AbortSignal.timeout(GEMINI_TIMEOUT_MS);
+  const request = {
     model: GEMINI_MODEL,
     contents: [
       {
@@ -78,24 +107,32 @@ export async function detectComponents(image: Buffer, mimeType: string): Promise
       // High thinking: on the 3 test photos it fixed most mix-ups (stones vs charms, art vs french),
       // at 3-9 seconds instead of 1-2.
       thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH },
-      abortSignal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+      abortSignal: signal,
     },
-  }).catch((e: unknown) => {
-    const text = String((e as Error)?.message ?? e);
-    if ((e as Error)?.name === "TimeoutError" || (e as Error)?.name === "AbortError" || /aborted|timed? ?out/i.test(text)) {
-      throw new DetectionError("timeout", e);
-    }
-    if (/\b(503|429)\b|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand/i.test(text)) throw new DetectionError("busy", e);
-    throw new DetectionError("error", e);
-  });
+  };
 
-  let raw: unknown;
-  try {
-    raw = JSON.parse(response.text ?? "{}");
-  } catch (e) {
-    throw new DetectionError("error", e);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const response = await ai.models.generateContent(request);
+      let raw: unknown;
+      try {
+        raw = JSON.parse(response.text ?? "{}");
+      } catch (e) {
+        throw new DetectionError("error", e);
+      }
+      return { raw, items: validate(raw) };
+    } catch (e) {
+      const err = classify(e);
+      const delay = BUSY_RETRY_DELAYS_MS[attempt];
+      if (!isOverloaded(err) || delay === undefined) throw err;
+      console.warn(`Gemini busy (503), retry ${attempt + 1} in ${delay}ms`);
+      try {
+        await sleep(delay, signal);
+      } catch (abort) {
+        throw new DetectionError("timeout", abort);
+      }
+    }
   }
-  return { raw, items: validate(raw) };
 }
 
 /** Keeps only known keys, one entry per key, sane counts. Anything else is dropped. */
@@ -115,6 +152,12 @@ export function validate(raw: unknown): DetectedItem[] {
       count: perNail ? Math.min(10, Math.max(1, n)) : 1,
       confidence: CONFIDENCE.includes(confidence as never) ? (confidence as DetectedItem["confidence"]) : "low",
     });
+  }
+  // One art level at most: keep the highest the model reported.
+  const arts = out.filter((i) => (ART_LEVELS as readonly string[]).includes(i.item_key));
+  if (arts.length > 1) {
+    const top = arts.reduce((a, b) => (ART_LEVELS.indexOf(b.item_key as never) > ART_LEVELS.indexOf(a.item_key as never) ? b : a));
+    return out.filter((i) => !arts.includes(i) || i === top);
   }
   return out;
 }

@@ -27,7 +27,7 @@ async function PriceList() {
   const supabase = await createClient();
   const { data: items, error } = await supabase
     .from("price_list")
-    .select("id, name_he, unit, price, minutes, not_offered")
+    .select("id, item_key, name_he, unit, price, minutes, not_offered")
     .order("sort_order");
 
   if (error) {
@@ -36,6 +36,7 @@ async function PriceList() {
 
   const rows: Row[] = (items ?? []).map((i) => ({
     id: i.id,
+    item_key: i.item_key,
     name_he: i.name_he,
     unit: i.unit,
     price: i.price == null ? null : Number(i.price),

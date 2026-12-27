@@ -1,7 +1,7 @@
 "use server";
 
 import { DetectionError, detectComponents, GEMINI_MODEL } from "@/lib/gemini";
-import { BUILD_LENGTHS, DETECTABLE, type DetectedItem } from "@/lib/items";
+import { ART_LEVELS, BUILD_LENGTHS, DETECTABLE, type DetectedItem } from "@/lib/items";
 import { averageMinutes, calculateQuote, type PriceItem, type QuoteResult } from "@/lib/pricing";
 import { createClient, getUserId } from "@/lib/supabase/server";
 
@@ -98,6 +98,9 @@ export async function saveConfirmation(
     const def = DETECTABLE[item_key];
     if (!def || seen.has(item_key)) return { ok: false, error: "יש רכיב לא מוכר ברשימה." };
     seen.add(item_key);
+    if ((ART_LEVELS as readonly string[]).includes(item_key) && clean.some((c) => (ART_LEVELS as readonly string[]).includes(c.item_key))) {
+      return { ok: false, error: "אפשר לבחור רמת ציור אחת בלבד." };
+    }
     if (!Number.isInteger(count) || count < 1 || count > 10) return { ok: false, error: "הכמות צריכה להיות בין 1 ל-10." };
     clean.push({ item_key, count: def.perNail ? count : 1 });
   }

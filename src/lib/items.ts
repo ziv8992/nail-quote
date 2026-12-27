@@ -23,9 +23,9 @@ export type BuildLength = keyof typeof BUILD_LENGTHS;
  */
 export const DETECTABLE: Record<string, { perNail: boolean; describe: string }> = {
   shape_change: { perNail: false, describe: "" }, // manual only: the shape in a photo says little about the work needed
-  nail_art_simple: { perNail: false, describe: "Simple hand-painted art: dots, thin lines, single accent color, basic shapes" },
-  nail_art_medium: { perNail: false, describe: "Moderate hand-painted art: multiple colors, basic designs like small flowers or hearts" },
-  nail_art_complex: { perNail: false, describe: "Complex hand-painted art: intricate, detailed illustrations, multiple techniques per nail" },
+  nail_art_simple: { perNail: false, describe: "Hand-painted art, SIMPLE level: dots, lines, one basic shape, one accent color." },
+  nail_art_medium: { perNail: false, describe: "Hand-painted art, MEDIUM level: several colors, basic hand painting (simple flowers, hearts), on several nails." },
+  nail_art_complex: { perNail: false, describe: "Hand-painted art, COMPLEX level: detailed hand painting (figures, landscapes, detailed fruit), many details or several techniques on the same nail." },
   chrome: { perNail: false, describe: "Chrome / metallic / mirror / glazed-donut powder finish" },
   french: { perNail: false, describe: "French tips: an even tip line in ONE solid color across the free edge. A painted design, pattern or drawing at the tip is NOT french." },
   ombre: { perNail: false, describe: "Ombre / baby boomer gradient from one color to another" },
@@ -44,6 +44,9 @@ export const DETECTABLE: Record<string, { perNail: boolean; describe: string }> 
 };
 
 /** Keys the model is allowed to return (items with an empty describe can only be added by hand). */
+/** The three hand-painted art levels: one is reported at most, and the tech can switch it on the confirm screen. */
+export const ART_LEVELS = ["nail_art_simple", "nail_art_medium", "nail_art_complex"] as const;
+
 export const MODEL_KEYS = Object.entries(DETECTABLE)
   .filter(([, v]) => v.describe)
   .map(([k]) => k);
@@ -58,3 +61,12 @@ export function treatmentKey(t: Treatment, length: BuildLength | null): string |
   if (t === "build") return length;
   return t;
 }
+
+/** Groups on the price list page, in display order. A key not listed falls under the last group. */
+export const PRICE_GROUPS: { title: string; keys: string[] }[] = [
+  { title: "טיפולי בסיס", keys: ["gel_polish", "gel_fill", "build_short", "build_medium", "build_long", "build_extra_long", "removal", "cuticle_care"] },
+  { title: "טכניקות", keys: ["french", "chrome", "ombre", "cat_eye", "glitter", "matte_top", "marble", "negative_space", "aura", "stamping"] },
+  { title: "ציורים", keys: ["nail_art_simple", "nail_art_medium", "nail_art_complex"] },
+  { title: "עיטורים", keys: ["stone", "charms_3d", "foil", "stickers"] },
+  { title: "תוספות", keys: ["shape_change", "nail_repair"] },
+];
