@@ -1,0 +1,61 @@
+// RLS check: user B must not see or change user A's rows. Run from the project folder.
+import { createRequire } from "node:module";
+const require = createRequire(process.cwd() + "/package.json");
+const { createClient } = require("@supabase/supabase-js");
+
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+const opts = { auth: { persistSession: false } };
+const results = [];
+const check = (name, pass, detail) => results.push({ name, pass, detail });
+
+// Signed-out visitor
+const anon = createClient(url, key, opts);
+const anonDefaults = await anon.from("default_times").select("key");
+check("anon cannot read default_times", !!anonDefaults.error || anonDefaults.data.length === 0, anonDefaults.error?.code ?? anonDefaults.data.length);
+const anonPrices = await anon.from("price_list").select("id");
+check("anon cannot read price_list", !!anonPrices.error || anonPrices.data.length === 0, anonPrices.error?.code ?? anonPrices.data.length);
+
+// User A: find own ids
+const a = createClient(url, key, opts);
+const signA = await a.auth.signInWithPassword({ email: process.env.TEST_A_EMAIL, password: process.env.TEST_A_PASSWORD });
+if (signA.error) throw signA.error;
+const aId = signA.data.user.id;
+const aRows = await a.from("price_list").select("id, price").order("id");
+const aRowId = aRows.data[0].id;
+const aPriceBefore = aRows.data[0].price;
+
+// User B: sign up (trigger creates profile + price list)
+const b = createClient(url, key, opts);
+let signB = await b.auth.signUp({ email: process.env.TEST_B_EMAIL, password: process.env.TEST_B_PASSWORD, options: { data: { full_name: "משתמשת בדיקה ב" } } });
+if (signB.error?.code === "user_already_exists") signB = await b.auth.signInWithPassword({ email: process.env.TEST_B_EMAIL, password: process.env.TEST_B_PASSWORD });
+if (signB.error) throw signB.error;
+const bId = signB.data.user.id;
+
+const bPrices = await b.from("price_list").select("id, user_id");
+check("B sees only own 27 price rows", bPrices.data.length === 27 && bPrices.data.every((r) => r.user_id === bId), bPrices.data.length);
+const bProfiles = await b.from("profiles").select("id");
+check("B sees only own profile", bProfiles.data.length === 1 && bProfiles.data[0].id === bId, bProfiles.data.length);
+const bSeesA = await b.from("price_list").select("id").eq("id", aRowId);
+check("B cannot read A's row by id", bSeesA.data.length === 0, bSeesA.data.length);
+
+const bUpdate = await b.from("price_list").update({ price: 1 }).eq("id", aRowId).select();
+check("B cannot update A's row", (bUpdate.data ?? []).length === 0, bUpdate.error?.code ?? (bUpdate.data ?? []).length);
+const bProfileUpdate = await b.from("profiles").update({ hourly_rate: 1 }).eq("id", aId).select();
+check("B cannot update A's profile", (bProfileUpdate.data ?? []).length === 0, bProfileUpdate.error?.code ?? (bProfileUpdate.data ?? []).length);
+const bInsert = await b.from("price_list").insert({ user_id: aId, item_key: "x_rls_test", name_he: "x", unit: "per_set" }).select();
+check("B cannot insert into A's price list", !!bInsert.error, bInsert.error?.code);
+const bDelete = await b.from("price_list").delete().eq("id", aRowId).select();
+check("B cannot delete A's row", (bDelete.data ?? []).length === 0, bDelete.error?.code ?? (bDelete.data ?? []).length);
+const bQuote = await b.from("quotes").insert({ user_id: aId, estimated_minutes: 1 }).select();
+check("B cannot create a quote for A", !!bQuote.error, bQuote.error?.code);
+const bDefaults = await b.from("default_times").select("key");
+check("B can read default_times (27)", bDefaults.data?.length === 27, bDefaults.data?.length);
+const bDefaultsUpdate = await b.from("default_times").update({ min_minutes: 1 }).eq("key", "gel_polish").select();
+check("B cannot change default_times", !!bDefaultsUpdate.error || bDefaultsUpdate.data.length === 0, bDefaultsUpdate.error?.code ?? bDefaultsUpdate.data.length);
+
+const aAfter = await a.from("price_list").select("id, price").eq("id", aRowId).single();
+check("A's row unchanged", aAfter.data && aAfter.data.price === aPriceBefore, `${aPriceBefore} -> ${aAfter.data?.price}`);
+
+for (const r of results) console.log(`${r.pass ? "PASS" : "FAIL"}  ${r.name}  (${r.detail})`);
+process.exit(results.every((r) => r.pass) ? 0 : 1);
