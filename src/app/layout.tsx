@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Bellefair, Heebo } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 
 const heebo = Heebo({
@@ -22,7 +23,11 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="he" dir="rtl" className={`${heebo.variable} ${bellefair.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        {children}
+        {/* Page views only (Vercel Web Analytics, no cookies, no custom events). */}
+        <Analytics />
+      </body>
     </html>
   );
 }

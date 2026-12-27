@@ -16,9 +16,24 @@ export class DetectionError extends Error {
   }
 }
 
+// Two steps in one call: first every visible nail on its own, then the components drawn from those
+// descriptions. "nails" comes first so the model writes it before the list. It is kept in ai_detected
+// (inside raw) and never shown to the tech.
 const SCHEMA = {
   type: "object",
   properties: {
+    nails: {
+      type: "array",
+      description: "Step 1: one entry per visible nail, including partly visible nails.",
+      items: {
+        type: "object",
+        properties: {
+          description: { type: "string", description: "Short description of what is on this nail." },
+          components: { type: "array", items: { type: "string", enum: MODEL_KEYS } },
+        },
+        required: ["description", "components"],
+      },
+    },
     items: {
       type: "array",
       items: {
@@ -32,7 +47,7 @@ const SCHEMA = {
       },
     },
   },
-  required: ["items"],
+  required: ["nails", "items"],
 };
 
 function prompt() {
@@ -43,13 +58,17 @@ Only use components from this closed list. Never invent components, prices or ti
 ${list}
 
 Rules:
+Work in two steps.
+Step 1, "nails": go over the photo nail by nail. Add one entry for every visible nail (also a nail that is only partly visible). For each nail write a short description of what is on it, and list the components from the closed list that are on that nail.
+Step 2, "items": based only on your nail descriptions, report the components and their counts.
+
 - Report a component only if it is clearly visible on the nails. If you are not sure it is there, leave it out.
 - Report each component at most once.
 - Stones and pearls are "stone", never "charms_3d". Use "charms_3d" only for a large sculpted or glued 3D element.
 - Use "french" only for an even tip line in one solid color. A drawing or pattern at the tip is not french.
-- count: for "(per nail)" components, the number of nails in the photo that have it (1-10). For all others, 1.
+- count: for "(per nail)" components, the number of nails in step 1 that have it (1-10). For all others, 1.
 - confidence: "high" when clearly visible and the type is clear; "medium" or "low" when it is clearly there but the exact type is less certain (e.g. medium vs complex art).
-- If the photo does not show nails, return an empty items list.`;
+- If the photo does not show nails, return empty nails and items lists.`;
 }
 
 export type Detection = { raw: unknown; items: DetectedItem[] };
@@ -138,6 +157,16 @@ export async function detectComponents(image: Buffer, mimeType: string): Promise
 export function validate(raw: unknown): DetectedItem[] {
   const list = (raw as { items?: unknown })?.items;
   if (!Array.isArray(list)) return [];
+  // Per-nail counts come from step 1: the number of nails whose components include it.
+  const nails = (raw as { nails?: unknown })?.nails;
+  const nailCount = new Map<string, number>();
+  if (Array.isArray(nails)) {
+    for (const nail of nails) {
+      const comps = (nail as { components?: unknown })?.components;
+      if (!Array.isArray(comps)) continue;
+      for (const key of new Set(comps)) if (typeof key === "string") nailCount.set(key, (nailCount.get(key) ?? 0) + 1);
+    }
+  }
   const seen = new Set<string>();
   const out: DetectedItem[] = [];
   for (const entry of list) {
@@ -145,7 +174,8 @@ export function validate(raw: unknown): DetectedItem[] {
     if (typeof item_key !== "string" || !MODEL_KEYS.includes(item_key) || seen.has(item_key)) continue;
     seen.add(item_key);
     const perNail = DETECTABLE[item_key].perNail;
-    const n = typeof count === "number" && Number.isFinite(count) ? Math.round(count) : 1;
+    const fromNails = nailCount.get(item_key);
+    const n = fromNails ?? (typeof count === "number" && Number.isFinite(count) ? Math.round(count) : 1);
     out.push({
       item_key,
       count: perNail ? Math.min(10, Math.max(1, n)) : 1,
