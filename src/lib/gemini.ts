@@ -1,5 +1,5 @@
 import "server-only";
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { CONFIDENCE, DETECTABLE, MODEL_KEYS, type DetectedItem } from "@/lib/items";
 
 // Free-tier Gemini model with image input. gemini-helium was tried first: under load it took
@@ -43,9 +43,12 @@ Only use components from this closed list. Never invent components, prices or ti
 ${list}
 
 Rules:
-- Report a component only if you can see it in the photo. Report each component at most once.
+- Report a component only if it is clearly visible on the nails. If you are not sure it is there, leave it out.
+- Report each component at most once.
+- Stones and pearls are "stone", never "charms_3d". Use "charms_3d" only for a large sculpted or glued 3D element.
+- Use "french" only for an even tip line in one solid color. A drawing or pattern at the tip is not french.
 - count: for "(per nail)" components, the number of nails in the photo that have it (1-10). For all others, 1.
-- confidence: "high" when clearly visible, "medium" when likely, "low" when unsure.
+- confidence: "high" when clearly visible and the type is clear; "medium" or "low" when it is clearly there but the exact type is less certain (e.g. medium vs complex art).
 - If the photo does not show nails, return an empty items list.`;
 }
 
@@ -72,6 +75,9 @@ export async function detectComponents(image: Buffer, mimeType: string): Promise
       // makes the same photo give the same answer (best effort on Google's side).
       temperature: 0,
       seed: 7,
+      // High thinking: on the 3 test photos it fixed most mix-ups (stones vs charms, art vs french),
+      // at 3-9 seconds instead of 1-2.
+      thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH },
       abortSignal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
     },
   }).catch((e: unknown) => {

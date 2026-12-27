@@ -27,7 +27,7 @@ export const DETECTABLE: Record<string, { perNail: boolean; describe: string }> 
   nail_art_medium: { perNail: false, describe: "Moderate hand-painted art: multiple colors, basic designs like small flowers or hearts" },
   nail_art_complex: { perNail: false, describe: "Complex hand-painted art: intricate, detailed illustrations, multiple techniques per nail" },
   chrome: { perNail: false, describe: "Chrome / metallic / mirror / glazed-donut powder finish" },
-  french: { perNail: false, describe: "French tips (colored or white tip line)" },
+  french: { perNail: false, describe: "French tips: an even tip line in ONE solid color across the free edge. A painted design, pattern or drawing at the tip is NOT french." },
   ombre: { perNail: false, describe: "Ombre / baby boomer gradient from one color to another" },
   cat_eye: { perNail: false, describe: "Cat eye / magnetic gel with a shifting light band" },
   glitter: { perNail: false, describe: "Glitter on the surface of the nail" },
@@ -36,10 +36,10 @@ export const DETECTABLE: Record<string, { perNail: boolean; describe: string }> 
   stickers: { perNail: false, describe: "Stickers or decals" },
   stamping: { perNail: false, describe: "Stamped pattern (very regular, printed-looking design)" },
   marble: { perNail: false, describe: "Marble or blooming gel effect" },
-  negative_space: { perNail: false, describe: "Negative space: parts of the nail left bare/clear as part of the design" },
+  negative_space: { perNail: false, describe: "Negative space: shapes deliberately left clear/bare inside a design (e.g. a clear window or cut-out outline). A nude or sheer pink base color is NOT negative space." },
   aura: { perNail: false, describe: "Aura / airbrush: soft glowing blurred color in the center" },
-  stone: { perNail: true, describe: "Rhinestones, crystals or gems glued on the nail. Count the NAILS that have them." },
-  charms_3d: { perNail: true, describe: "3D charms or sculpted 3D elements. Count the NAILS that have them." },
+  stone: { perNail: true, describe: "Small decorations glued on the nail: rhinestones, crystals, gems, pearls, small studs or beads. Count the NAILS that have them." },
+  charms_3d: { perNail: true, describe: "Large 3D elements only: a sculpted 3D shape (e.g. a raised acrylic or gel flower) or a big glued charm. Small stones or pearls are NOT charms. Count the NAILS that have them." },
   nail_repair: { perNail: true, describe: "" }, // manual only
 };
 
