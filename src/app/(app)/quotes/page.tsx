@@ -12,8 +12,8 @@ export const metadata: Metadata = { title: "ההצעות שלי" };
 export default function QuotesPage() {
   return (
     <div>
-      <h1 className="font-heading text-3xl">ההצעות שלי</h1>
-      <Suspense fallback={<p className="mt-6 text-muted-foreground">טוען…</p>}>
+      <h1 className="text-center font-heading text-4xl">ההצעות שלי</h1>
+      <Suspense fallback={<p className="mt-6 text-center text-muted-foreground">טוען…</p>}>
         <QuoteList />
       </Suspense>
     </div>
@@ -36,9 +36,9 @@ async function QuoteList() {
 
   if (!quotes.length) {
     return (
-      <div className="mt-8 space-y-4">
+      <div className="mt-8 space-y-4 text-center">
         <p className="text-muted-foreground">עוד אין הצעות</p>
-        <Link href="/quotes/new" className="text-primary font-medium">הצעה חדשה</Link>
+        <Link href="/quotes/new" className="link-gold">הצעה חדשה</Link>
       </div>
     );
   }
@@ -54,29 +54,33 @@ async function QuoteList() {
   return (
     <>
       {avg !== null ? (
-        <p className="mt-2 text-muted-foreground">{deviationSummary(avg)}</p>
+        <div className="mt-8">
+          <hr className="rule-gold" />
+          <p className="py-5 text-center font-heading text-xl">{deviationSummary(avg)}</p>
+          <hr className="rule-gold" />
+        </div>
       ) : (
-        <p className="mt-2 text-muted-foreground">כל מה ששלחת ללקוחות</p>
+        <p className="mt-2 text-center text-muted-foreground">כל מה ששלחת ללקוחות</p>
       )}
-      <ul className="mt-8 divide-y border-y">
+      <ul className="mt-10 divide-y divide-border">
         {quotes.map((q) => {
           const url = q.image_path ? urlByPath.get(q.image_path) : undefined;
           const treatment = treatmentName((q.corrected as { treatment?: string } | null)?.treatment);
           return (
             <li key={q.id}>
-              <Link href={`/quotes/${q.id}`} className="flex items-center gap-4 py-4 hover:bg-secondary/50 focus-visible:bg-secondary/50">
+              <Link href={`/quotes/${q.id}`} className="flex items-center gap-4 py-5 transition-colors hover:bg-beige focus-visible:bg-beige">
                 {url ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={url} alt="" className="size-16 shrink-0 rounded-lg border object-cover" />
+                  <span className="photo-frame photo-frame-sm size-16 shrink-0"><img src={url} alt="" className="size-full object-cover" /></span>
                 ) : (
-                  <span className="size-16 shrink-0 rounded-lg border bg-secondary" />
+                  <span className="size-16 shrink-0 bg-beige" />
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium">{treatment}</p>
+                  <p>{treatment}</p>
                   <p className="text-sm text-muted-foreground">{formatDate(q.created_at)}</p>
                 </div>
                 <div className="shrink-0 text-end">
-                  <p className="tabular-nums">{formatPrice(Number(q.price))}</p>
+                  <p className="font-heading text-xl tabular-nums">{formatPrice(Number(q.price))}</p>
                   <p className="text-sm text-muted-foreground">{formatMinutes(q.estimated_minutes!)}</p>
                 </div>
               </Link>

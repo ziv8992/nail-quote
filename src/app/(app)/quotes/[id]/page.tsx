@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "הצעה" };
 export default function QuotePage({ params }: { params: Promise<{ id: string }> }) {
   return (
     <div>
-      <Link href="/quotes" className="text-sm text-muted-foreground hover:text-foreground">ההצעות שלי</Link>
+      <Link href="/quotes" className="link-gold text-sm text-muted-foreground">ההצעות שלי</Link>
       <Suspense fallback={<p className="mt-6 text-muted-foreground">טוען…</p>}>
         {params.then(({ id }) => <QuoteDetail id={id} />)}
       </Suspense>
@@ -45,32 +45,27 @@ async function QuoteDetail({ id }: { id: string }) {
   const treatment = treatmentName((q.corrected as { treatment?: string } | null)?.treatment);
 
   return (
-    <div className="mt-4 space-y-8">
-      <div className="flex items-center gap-4">
-        {signed?.signedUrl && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={signed.signedUrl} alt="תמונת ההשראה" className="size-24 shrink-0 rounded-xl border object-cover" />
-        )}
-        <div>
-          <h1 className="font-heading text-2xl">{treatment}</h1>
-          <p className="mt-1 text-muted-foreground">{formatDate(q.created_at)}</p>
-        </div>
-      </div>
-
+    <div className="mt-6 space-y-12">
       {breakdown ? (
-        <QuoteView quote={breakdown} />
+        <QuoteView quote={breakdown} imageUrl={signed?.signedUrl} title={treatment} subtitle={formatDate(q.created_at)} />
       ) : (
         // Quotes from before the breakdown was kept: totals only.
-        <dl className="grid grid-cols-2 gap-3">
-          <div className="rounded-xl bg-secondary p-4">
-            <dt className="text-sm text-muted-foreground">זמן משוער</dt>
-            <dd className="mt-1 font-heading text-2xl">{formatMinutes(q.estimated_minutes!)}</dd>
-          </div>
-          <div className="rounded-xl bg-secondary p-4">
-            <dt className="text-sm text-muted-foreground">מחיר מומלץ</dt>
-            <dd className="mt-1 font-heading text-2xl tabular-nums">{formatPrice(Number(q.price))}</dd>
-          </div>
-        </dl>
+        <div className="text-center">
+          <h1 className="font-heading text-3xl">{treatment}</h1>
+          <p className="mt-1 mb-6 text-sm text-muted-foreground">{formatDate(q.created_at)}</p>
+          <hr className="rule-gold" />
+          <dl className="grid grid-cols-2 py-7">
+            <div>
+              <dt className="eyebrow">זמן משוער</dt>
+              <dd className="mt-2 font-heading text-3xl">{formatMinutes(q.estimated_minutes!)}</dd>
+            </div>
+            <div className="border-s border-border">
+              <dt className="eyebrow">מחיר מומלץ</dt>
+              <dd className="mt-2 font-heading text-3xl tabular-nums">{formatPrice(Number(q.price))}</dd>
+            </div>
+          </dl>
+          <hr className="rule-gold" />
+        </div>
       )}
 
       <ActualTime quoteId={q.id} estimated={q.estimated_minutes!} initial={q.actual_minutes} />

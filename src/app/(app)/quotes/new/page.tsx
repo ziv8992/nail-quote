@@ -9,11 +9,7 @@ export const metadata: Metadata = { title: "הצעה חדשה" };
 export default function NewQuotePage() {
   return (
     <div>
-      <h1 className="font-heading text-3xl">הצעה חדשה</h1>
-      <p className="mt-2 text-muted-foreground">
-        מתמונה למחיר, בכמה שניות
-      </p>
-      <Suspense fallback={<p className="mt-6 text-muted-foreground">טוען…</p>}>
+      <Suspense fallback={<p className="text-center text-muted-foreground">טוען…</p>}>
         <Loader />
       </Suspense>
     </div>
@@ -30,7 +26,7 @@ async function Loader() {
     .select("item_key, name_he, unit, not_offered")
     .order("sort_order");
   if (error) {
-    return <p role="alert" className="mt-6 text-destructive">המחירון לא נטען. נסי לרענן.</p>;
+    return <p role="alert" className="text-center text-destructive">המחירון לא נטען. נסי לרענן.</p>;
   }
 
   const options: Option[] = (data ?? []).map((r) => ({

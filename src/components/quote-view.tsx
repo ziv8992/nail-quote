@@ -1,12 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { cn } from "cn";
-import { AVERAGE_TIME_LABEL, formatMinutes, formatPrice, type Priced } from "@/lib/pricing";
-
-const lineName = (l: Priced["lines"][number]) => (l.count > 1 ? `${l.name} (${l.count} ציפורניים)` : l.name);
+import { QuoteSummary, lineName } from "@/components/quote-summary";
+import { formatMinutes, formatPrice, type Priced } from "@/lib/pricing";
 
 /** The message for the client, in the wording the tech asked for. She can edit it before sending. */
 function clientMessage(q: Priced) {
@@ -38,7 +37,17 @@ function calendarLink(q: Priced) {
 }
 
 /** The quote breakdown, the client message and the send/copy/calendar buttons. Used on the result screen and in history. */
-export function QuoteView({ quote }: { quote: Priced }) {
+export function QuoteView({
+  quote,
+  imageUrl,
+  title = "ההצעה שלך",
+  subtitle,
+}: {
+  quote: Priced;
+  imageUrl?: string | null;
+  title?: string;
+  subtitle?: string;
+}) {
   const [message, setMessage] = useState(() => clientMessage(quote));
   const [copied, setCopied] = useState(false);
 
@@ -56,71 +65,46 @@ export function QuoteView({ quote }: { quote: Priced }) {
   }
 
   return (
-    <div className="space-y-6">
-      <section className="space-y-3">
-        <h2 className="font-heading text-xl">ההצעה שלך</h2>
-        <ul className="divide-y rounded-xl border bg-card">
-          {quote.lines.map((l) => (
-            <li key={l.name} className="flex items-start justify-between gap-3 p-4">
-              <div>
-                <p>{lineName(l)}</p>
-                <p className="text-sm text-muted-foreground">{formatMinutes(l.minutes)}</p>
-                {l.averageTime && (
-                  <p className="mt-1 inline-block rounded-full bg-warning-background px-2 py-0.5 text-xs font-medium text-warning">
-                    {AVERAGE_TIME_LABEL}
-                  </p>
-                )}
-              </div>
-              <p className="shrink-0 tabular-nums">{formatPrice(l.price)}</p>
-            </li>
-          ))}
-        </ul>
-        <dl className="grid grid-cols-2 gap-3">
-          <div className="rounded-xl bg-secondary p-4">
-            <dt className="text-sm text-muted-foreground">זמן משוער</dt>
-            <dd className="mt-1 font-heading text-2xl">{formatMinutes(quote.totalMinutes)}</dd>
+    <div className="space-y-10">
+      <div>
+        {imageUrl && (
+          <div className="photo-frame photo-melt -mx-5 mb-2 aspect-[4/3] sm:mx-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={imageUrl} alt="תמונת ההשראה" className="size-full object-cover" />
           </div>
-          <div className="rounded-xl bg-secondary p-4">
-            <dt className="text-sm text-muted-foreground">מחיר מומלץ</dt>
-            <dd className="mt-1 font-heading text-2xl tabular-nums">{formatPrice(quote.totalPrice)}</dd>
-          </div>
-        </dl>
-      </section>
+        )}
+        <h2 className="text-center font-heading text-3xl">{title}</h2>
+        {subtitle && <p className="mt-1 text-center text-sm text-muted-foreground">{subtitle}</p>}
+        <div className="mb-6" />
+        <QuoteSummary quote={quote} />
+      </div>
 
       <section className="space-y-3">
-        <Label htmlFor="client_message" className="font-medium">הודעה ללקוחה</Label>
+        <Label htmlFor="client_message" className="eyebrow">הודעה ללקוחה</Label>
         <textarea
           id="client_message"
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           rows={5}
-          className="w-full rounded-xl border border-input bg-background p-3 leading-relaxed"
+          className="w-full border border-border bg-beige p-4 leading-relaxed outline-none focus:border-gold"
         />
-        <div className="grid grid-cols-2 gap-3">
-          <a
-            href={`https://wa.me/?text=${encodeURIComponent(message)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={cn(buttonVariants(), "h-11")}
-          >
-            שליחה בוואטסאפ
-          </a>
-          <Button type="button" variant="outline" className="h-11" onClick={copy}>
-            {copied ? "ההודעה הועתקה" : "העתקת ההודעה"}
-          </Button>
-        </div>
-        <span aria-live="polite" className="sr-only">{copied ? "ההודעה הועתקה" : ""}</span>
-      </section>
-
-      <section className="space-y-2">
         <a
-          href={calendarLink(quote)}
+          href={`https://wa.me/?text=${encodeURIComponent(message)}`}
           target="_blank"
           rel="noopener noreferrer"
-          className={cn(buttonVariants({ variant: "outline" }), "h-11 w-full")}
+          className={cn(buttonVariants(), "h-12 w-full")}
         >
-          הוספה ליומן
+          שליחה בוואטסאפ
         </a>
+        <div className="flex items-center justify-center gap-8 pt-2 text-sm">
+          <a href={calendarLink(quote)} target="_blank" rel="noopener noreferrer" className="link-gold">
+            הוספה ליומן
+          </a>
+          <button type="button" onClick={copy} className="link-gold">
+            {copied ? "ההודעה הועתקה" : "העתקה"}
+          </button>
+        </div>
+        <span aria-live="polite" className="sr-only">{copied ? "ההודעה הועתקה" : ""}</span>
       </section>
     </div>
   );

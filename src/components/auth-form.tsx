@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
+const field = "h-11 rounded-none border-0 border-b border-input bg-transparent px-0 text-base shadow-none focus-visible:border-primary focus-visible:ring-0";
+
 export function AuthForm({ mode }: { mode: "signup" | "login" }) {
   const action = mode === "signup" ? signUp : signIn;
   const [state, formAction, pending] = useActionState<AuthState, FormData>(action, undefined);
@@ -17,21 +19,22 @@ export function AuthForm({ mode }: { mode: "signup" | "login" }) {
 
   return (
     <div className="max-w-sm mx-auto">
-      <h1 className="font-heading text-3xl mb-6">{isSignup ? "הרשמה" : "התחברות"}</h1>
-      <form action={formAction} className="space-y-4">
+      <h1 className="font-heading text-4xl text-center mb-10">{isSignup ? "הרשמה" : "כניסה"}</h1>
+      <form action={formAction} className="space-y-6">
         {isSignup && (
-          <div className="space-y-1.5">
-            <Label htmlFor="full_name">שם</Label>
-            <Input id="full_name" name="full_name" autoComplete="name" required value={fullName} onChange={(e) => setFullName(e.target.value)} />
+          <div className="space-y-1">
+            <Label htmlFor="full_name" className="eyebrow">שם</Label>
+            <Input className={field} id="full_name" name="full_name" autoComplete="name" required value={fullName} onChange={(e) => setFullName(e.target.value)} />
           </div>
         )}
-        <div className="space-y-1.5">
-          <Label htmlFor="email">מייל</Label>
-          <Input id="email" name="email" type="email" dir="ltr" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <div className="space-y-1">
+          <Label htmlFor="email" className="eyebrow">מייל</Label>
+          <Input className={field} id="email" name="email" type="email" dir="ltr" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="password">סיסמה</Label>
+        <div className="space-y-1">
+          <Label htmlFor="password" className="eyebrow">סיסמה</Label>
           <Input
+            className={field}
             id="password"
             name="password"
             type="password"
@@ -46,18 +49,23 @@ export function AuthForm({ mode }: { mode: "signup" | "login" }) {
             {state.error}
           </p>
         )}
-        <Button type="submit" className="w-full h-11" disabled={pending}>
-          {pending ? "רגע…" : isSignup ? "להרשמה" : "להתחברות"}
+        <Button type="submit" className="w-full h-12" disabled={pending}>
+          {pending ? "רגע…" : isSignup ? "הרשמה" : "כניסה"}
         </Button>
+        {isSignup && (
+          <p className="text-center text-xs text-muted-foreground">
+            התמונות נשמרות בחשבון שלך ונשלחות לניתוח ב-Google Gemini.
+          </p>
+        )}
       </form>
-      <p className="mt-6 text-sm text-muted-foreground">
+      <p className="mt-10 text-center text-sm text-muted-foreground">
         {isSignup ? (
           <>
-            כבר יש לך חשבון? <Link href="/login" className="text-primary underline underline-offset-4">התחברות</Link>
+            כבר יש לך חשבון? <Link href="/login" className="link-gold text-foreground">כניסה</Link>
           </>
         ) : (
           <>
-            עוד אין לך חשבון? <Link href="/signup" className="text-primary underline underline-offset-4">הרשמה</Link>
+            עוד אין לך חשבון? <Link href="/signup" className="link-gold text-foreground">הרשמה</Link>
           </>
         )}
       </p>

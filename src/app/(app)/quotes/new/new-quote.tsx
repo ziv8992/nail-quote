@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { cn } from "cn";
 import { ART_LEVELS, BUILD_LENGTHS, DETECTABLE, TREATMENTS, treatmentKey, type BuildLength, type Treatment } from "@/lib/items";
 import { createClient } from "@/lib/supabase/client";
 import { QuoteResult } from "./quote-result";
@@ -35,15 +34,15 @@ function Detecting({ preview }: { preview: string | null }) {
     };
   }, []);
   return (
-    <div className="mt-8 space-y-5" role="status" aria-live="polite">
+    <div className="space-y-6" role="status" aria-live="polite">
       {preview && (
-        <div className="relative mx-auto aspect-square w-full max-w-xs overflow-hidden rounded-2xl border">
+        <div className="photo-frame relative mx-auto aspect-square w-full max-w-xs">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={preview} alt="תמונת ההשראה בזיהוי" className="size-full object-cover" />
           <div aria-hidden className="scan-line" />
         </div>
       )}
-      <p key={tick} className="wait-message text-center font-medium">
+      <p key={tick} className="wait-message text-center font-heading text-xl">
         {WAIT_MESSAGES[tick % WAIT_MESSAGES.length]}
       </p>
       {slow && <p className="text-center text-sm text-muted-foreground">זה לוקח קצת יותר זמן מהרגיל, עוד רגע</p>}
@@ -219,26 +218,26 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
     : "";
 
   if (step === "result" && quoteId && outcome) {
-    return <QuoteResult quoteId={quoteId} initial={outcome} onNew={reset} />;
+    return <QuoteResult quoteId={quoteId} initial={outcome} imageUrl={preview} onNew={reset} />;
   }
 
   if (step === "working") return <Detecting preview={preview} />;
 
   if (step === "failed") {
     return (
-      <div className="mt-8 space-y-5">
+      <div className="space-y-8 text-center">
         {preview && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={preview} alt="תמונת ההשראה" className="mx-auto aspect-square w-full max-w-xs rounded-2xl border object-cover" />
+          <span className="photo-frame mx-auto aspect-square w-full max-w-xs">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={preview} alt="תמונת ההשראה" className="size-full object-cover" />
+          </span>
         )}
-        <div role="alert" className="rounded-xl bg-warning-background p-4 text-warning">
-          <p className="font-medium">{error}</p>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Button className="h-11" onClick={runDetection} disabled={saving}>
+        <p role="alert" className="font-heading text-2xl">{error}</p>
+        <div className="space-y-4">
+          <Button className="h-12 w-full" onClick={runDetection} disabled={saving}>
             לנסות שוב
           </Button>
-          <Button variant="outline" className="h-11" onClick={addManually} disabled={saving}>
+          <Button variant="outline" onClick={addManually} disabled={saving}>
             להוסיף רכיבים ידנית
           </Button>
         </div>
@@ -248,53 +247,45 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
 
   if (step === "confirm") {
     return (
-      <div className="mt-8 space-y-5">
-        <div className="flex gap-4 items-start">
+      <div className="space-y-8">
+        <div className="flex flex-col items-center text-center">
           {preview && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={preview} alt="תמונת ההשראה" className="w-24 h-24 rounded-lg object-cover border" />
+            <span className="photo-frame photo-frame-sm size-28">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={preview} alt="תמונת ההשראה" className="size-full object-cover" />
+            </span>
           )}
-          <div>
-            <h2 className="font-heading text-xl">זה מה שראינו</h2>
-            <p className="text-sm text-muted-foreground">אפשר לתקן לפני שממשיכים</p>
-            <p className="mt-2 inline-block rounded-full bg-secondary px-2.5 py-0.5 text-xs">{treatmentText}</p>
-          </div>
+          <h2 className="mt-6 font-heading text-3xl">זה מה שראינו</h2>
+          <p className="mt-1 text-sm text-muted-foreground">אפשר לתקן לפני שממשיכים</p>
+          <p className="eyebrow mt-4">{treatmentText}</p>
         </div>
 
+        <hr className="rule-gold" />
 
         {rows.length === 0 ? (
-          <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">
-            לא זוהו רכיבים
-          </p>
+          <p className="text-center text-sm text-muted-foreground">לא זוהו רכיבים</p>
         ) : (
-          <ul className="divide-y rounded-xl border bg-card">
+          <ul className="divide-y divide-border">
             {rows.map((r, idx) => {
               const opt = byKey.get(r.item_key)!;
               const art = isArt(r.item_key);
               return (
-                <li key={art ? "art" : r.item_key} className="flex flex-wrap items-center gap-3 p-4">
+                <li key={art ? "art" : r.item_key} className="flex flex-wrap items-center gap-x-4 gap-y-3 py-4">
                   <input
                     id={`row_${r.item_key}`}
                     type="checkbox"
                     checked={r.checked}
                     onChange={(e) => setRows((all) => all.map((x, i) => (i === idx ? { ...x, checked: e.target.checked } : x)))}
-                    className="size-5 accent-primary"
+                    className="check"
                   />
                   <label htmlFor={`row_${r.item_key}`} className={`flex-1 ${r.checked ? "" : "text-muted-foreground line-through"}`}>
                     {art ? "ציור" : opt.name}
-                    {r.lowConfidence && (
-                      <span className="ms-2 rounded-full bg-warning-background px-2 py-0.5 text-xs font-medium text-warning">
-                        כדאי לבדוק
-                      </span>
-                    )}
+                    {r.lowConfidence && <span className="eyebrow ms-2">כדאי לבדוק</span>}
                   </label>
                   {art && (
-                    <div role="radiogroup" aria-label="רמת הציור" className="flex overflow-hidden rounded-lg border">
+                    <div role="radiogroup" aria-label="רמת הציור" className="flex gap-5 text-sm">
                       {artLevels.map((level) => (
-                        <label
-                          key={level}
-                          className="flex h-9 min-w-16 cursor-pointer items-center justify-center border-s px-3 text-sm first:border-s-0 has-checked:bg-primary has-checked:text-primary-foreground has-checked:font-medium has-disabled:cursor-not-allowed has-disabled:opacity-50 has-focus-visible:ring-2 has-focus-visible:ring-ring"
-                        >
+                        <label key={level} className="choice">
                           <input
                             type="radio"
                             name="art_level"
@@ -327,7 +318,7 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
                           const n = Math.min(10, Math.max(1, Math.round(Number(e.target.value) || 1)));
                           setRows((all) => all.map((x, i) => (i === idx ? { ...x, count: n } : x)));
                         }}
-                        className="h-9 w-16 rounded-lg border border-input bg-background px-2 text-center"
+                        className="w-12 border-0 border-b border-input bg-transparent py-1 text-center tabular-nums outline-none focus:border-primary"
                       />
                     </div>
                   )}
@@ -338,14 +329,14 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
         )}
 
         {addable.length > 0 && (
-          <div className="flex items-end gap-2">
+          <div className="flex items-end gap-4">
             <div className="flex-1 space-y-1">
-              <Label htmlFor="add_item" className="text-sm">הוספת רכיב</Label>
+              <Label htmlFor="add_item" className="eyebrow">הוספת רכיב</Label>
               <select
                 id="add_item"
                 value={adding}
                 onChange={(e) => setAdding(e.target.value)}
-                className="h-10 w-full rounded-lg border border-input bg-background px-3"
+                className="w-full border-0 border-b border-input bg-transparent py-2 outline-none focus:border-primary"
               >
                 <option value="">בחירה…</option>
                 {addable.map((k) => (
@@ -353,14 +344,14 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
                 ))}
               </select>
             </div>
-            <Button type="button" variant="outline" className="h-10" onClick={addRow} disabled={!adding}>
+            <Button type="button" variant="outline" onClick={addRow} disabled={!adding}>
               הוספה
             </Button>
           </div>
         )}
 
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <Button className="h-11 w-full" onClick={save} disabled={saving}>
+        <Button className="h-12 w-full" onClick={save} disabled={saving}>
           {saving ? "שומרת…" : "אישור ושמירה"}
         </Button>
       </div>
@@ -368,43 +359,46 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
   }
 
   return (
-    <div className="mt-8 space-y-6">
-      <section className="space-y-3">
-        <h2 className="font-medium">התמונה מהלקוחה</h2>
+    <div className="space-y-10">
+      <div className="text-center">
+        <h1 className="font-heading text-4xl">הצעה חדשה</h1>
+        <p className="mt-2 text-muted-foreground">מתמונה למחיר, בכמה שניות</p>
+      </div>
+
+      <section aria-labelledby="photo_title" className="space-y-3">
+        <h2 id="photo_title" className="eyebrow text-center">התמונה מהלקוחה</h2>
         {preview ? (
-          <div className="flex items-center gap-4">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={preview} alt="התמונה שנבחרה" className="w-28 h-28 rounded-xl object-cover border" />
-            <button type="button" className="text-sm text-primary underline underline-offset-4" onClick={() => { setFile(null); setPreview(null); setPath(null); }}>
+          <div className="flex flex-col items-center gap-4">
+            <span className="photo-frame aspect-square w-full max-w-xs">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={preview} alt="התמונה שנבחרה" className="size-full object-cover" />
+            </span>
+            <button type="button" className="link-gold text-sm" onClick={() => { setFile(null); setPreview(null); setPath(null); }}>
               החלפת תמונה
             </button>
           </div>
         ) : (
-          <div className="space-y-2">
-            <label className={cn(buttonVariants({ variant: "outline" }), "h-20 w-full cursor-pointer text-base")}>
-              העלאת תמונה
-              <input
-                type="file"
-                accept="image/*"
-                className="sr-only"
-                onChange={(e) => pick(e.target.files?.[0])}
-              />
-            </label>
-          </div>
+          <label className="relative flex h-44 cursor-pointer items-center justify-center bg-beige text-lg has-focus-visible:outline-2 has-focus-visible:outline-ring">
+            <span aria-hidden className="pointer-events-none absolute inset-3 border border-gold" />
+            העלאת תמונה
+            <input
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              onChange={(e) => pick(e.target.files?.[0])}
+            />
+          </label>
         )}
       </section>
 
-      <fieldset className="space-y-3">
-        <legend className="font-medium">הבסיס</legend>
+      <fieldset className="space-y-5 text-center">
+        <legend className="eyebrow mx-auto mb-4">הבסיס</legend>
         {treatments.length === 0 && (
-          <p className="text-sm text-warning">אין טיפולים פעילים במחירון.</p>
+          <p className="text-sm text-muted-foreground">אין טיפולים פעילים במחירון.</p>
         )}
-        <div className="grid grid-cols-3 gap-2">
+        <div className="flex justify-center gap-8">
           {treatments.map((t) => (
-            <label
-              key={t}
-              className={`flex h-12 cursor-pointer items-center justify-center rounded-lg border text-sm has-checked:border-primary has-checked:bg-secondary has-checked:font-medium`}
-            >
+            <label key={t} className="choice text-lg">
               <input
                 type="radio"
                 name="treatment"
@@ -418,25 +412,19 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
           ))}
         </div>
         {treatment === "build" && (
-          <div className="space-y-2">
-            <p className="text-sm text-muted-foreground">אורך</p>
-            <div className="grid grid-cols-4 gap-2">
-              {lengths.map((l) => (
-                <label
-                  key={l}
-                  className="flex h-10 cursor-pointer items-center justify-center rounded-lg border text-sm has-checked:border-primary has-checked:bg-secondary has-checked:font-medium"
-                >
-                  <input type="radio" name="length" value={l} checked={length === l} onChange={() => setLength(l)} className="sr-only" />
-                  {BUILD_LENGTHS[l]}
-                </label>
-              ))}
-            </div>
+          <div role="radiogroup" aria-label="אורך" className="flex flex-wrap justify-center gap-x-6 gap-y-3 pt-2 text-sm">
+            {lengths.map((l) => (
+              <label key={l} className="choice">
+                <input type="radio" name="length" value={l} checked={length === l} onChange={() => setLength(l)} className="sr-only" />
+                {BUILD_LENGTHS[l]}
+              </label>
+            ))}
           </div>
         )}
       </fieldset>
 
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <Button className="h-11 w-full" onClick={runDetection} disabled={!file || !base}>
+      {error && <p role="alert" className="text-center text-sm text-destructive">{error}</p>}
+      <Button className="h-12 w-full" onClick={runDetection} disabled={!file || !base}>
         ניתוח העיצוב
       </Button>
     </div>

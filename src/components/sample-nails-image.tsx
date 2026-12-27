@@ -16,9 +16,9 @@ export function SampleNailsImage({ className }: { className?: string }) {
         </linearGradient>
         <linearGradient id="chrome" x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#f7e9ef" />
-          <stop offset="0.45" stopColor="#c98aa5" />
+          <stop offset="0.45" stopColor="#c98fa9" />
           <stop offset="0.6" stopColor="#fbeff4" />
-          <stop offset="1" stopColor="#8a3457" />
+          <stop offset="1" stopColor="#9c1d5b" />
         </linearGradient>
       </defs>
       <rect width="200" height="200" fill="url(#bg)" />
@@ -32,7 +32,7 @@ export function SampleNailsImage({ className }: { className?: string }) {
             strokeOpacity="0.6"
           />
           {(i === 1 || i === 3) && (
-            <g fill="#ffffff" stroke="#c98aa5" strokeWidth="0.8">
+            <g fill="#ffffff" stroke="#c98fa9" strokeWidth="0.8">
               <circle cx={n.x + 14} cy={n.y + n.h - 18} r="3.2" />
               <circle cx={n.x + 14} cy={n.y + n.h - 28} r="2.2" />
             </g>

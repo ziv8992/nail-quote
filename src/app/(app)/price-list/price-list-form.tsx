@@ -57,13 +57,11 @@ export function PriceList({ rows, welcome, title, subtitle }: { rows: Row[]; wel
 
   return (
     <div>
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-3xl">{title}</h1>
-          <p className="mt-2 text-muted-foreground">{subtitle}</p>
-        </div>
+      <div className="text-center">
+        <h1 className="font-heading text-4xl">{title}</h1>
+        <p className="mt-2 text-muted-foreground">{subtitle}</p>
         {!editing && (
-          <Button variant="outline" className="mt-1 shrink-0" onClick={() => { setSaved(false); setEditing(true); }}>
+          <Button variant="outline" className="mt-4 text-sm" onClick={() => { setSaved(false); setEditing(true); }}>
             עריכה
           </Button>
         )}
@@ -84,30 +82,31 @@ export function PriceList({ rows, welcome, title, subtitle }: { rows: Row[]; wel
 
 function MenuView({ rows, saved }: { rows: Row[]; saved: boolean }) {
   const groups = groupRows(rows.filter((r) => !r.not_offered));
-  const none = <span className="text-muted-foreground/50" aria-label="חסר">—</span>;
+  const none = <span className="text-muted-foreground/60" aria-label="חסר">—</span>;
   return (
-    <div className="mt-10 space-y-12">
+    <div className="mt-12 space-y-14">
       <p aria-live="polite" className="sr-only">{saved ? "נשמר" : ""}</p>
       {groups.map((group) => (
         <section key={group.title}>
-          <h2 className="pb-3 text-xs font-medium text-muted-foreground">{group.title}</h2>
-          <ul className="border-t border-border/60">
+          <h2 className="eyebrow mb-6 text-center">{group.title}</h2>
+          <ul className="space-y-5">
             {group.rows.map((r) => (
-              <li key={r.id} className="flex items-baseline gap-3 border-b border-border/60 py-5">
-                <div className="min-w-0 flex-1">
-                  <p>{r.name_he}</p>
-                  {r.unit === "per_nail" && <p className="mt-0.5 text-xs text-muted-foreground">לציפורן</p>}
+              <li key={r.id}>
+                <div className="flex items-baseline gap-3">
+                  <span>{r.name_he}</span>
+                  <span aria-hidden className="leader" />
+                  <span className="shrink-0 font-heading text-lg tabular-nums">{r.price != null ? formatPrice(r.price) : none}</span>
                 </div>
-                <p className="w-24 shrink-0 text-sm text-muted-foreground sm:w-36">
+                <p className="mt-0.5 text-xs text-muted-foreground">
                   {r.minutes != null ? (
                     formatMinutes(r.minutes)
                   ) : r.minutes_unknown && r.average_minutes != null ? (
-                    <span className="text-muted-foreground/70">כ-{formatMinutes(r.average_minutes)} · ממוצע</span>
+                    <span className="text-muted-foreground/80">כ-{formatMinutes(r.average_minutes)} · ממוצע</span>
                   ) : (
                     none
                   )}
+                  {r.unit === "per_nail" && " · לציפורן"}
                 </p>
-                <p className="w-16 shrink-0 text-end tabular-nums sm:w-20">{r.price != null ? formatPrice(r.price) : none}</p>
               </li>
             ))}
           </ul>
@@ -213,7 +212,7 @@ function PriceListForm({
         {groupRows(rows).map((group) => (
           <tbody key={group.title}>
             <tr>
-              <th scope="colgroup" colSpan={4} className="pt-8 pb-1 text-start text-xs font-medium text-muted-foreground">
+              <th scope="colgroup" colSpan={4} className="eyebrow pt-8 pb-1 text-start">
                 {group.title}
               </th>
             </tr>
@@ -310,17 +309,17 @@ function PriceListForm({
       </table>
 
       {/* Fixed to the bottom of the screen on phones; sticky under the table on wider screens. */}
-      <div className="fixed inset-x-0 bottom-0 z-10 border-t bg-background/95 backdrop-blur sm:sticky sm:-mx-4">
-        <div className="mx-auto flex max-w-2xl items-center gap-4 px-4 py-3">
-          <Button type="submit" className="h-11 px-8" disabled={pending}>
+      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background/95 backdrop-blur sm:sticky sm:-mx-5">
+        <div className="mx-auto flex max-w-2xl items-center gap-6 px-5 py-3">
+          <Button type="submit" className="h-12 px-10" disabled={pending}>
             {pending ? "שומרת…" : welcome ? "שמירה והמשך" : "שמירה"}
           </Button>
           {welcome ? (
-            <Link href="/quotes/new" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
+            <Link href="/quotes/new" className="link-gold text-sm text-muted-foreground">
               אמלא אחר כך
             </Link>
           ) : (
-            <Button type="button" variant="ghost" className="h-11" disabled={pending} onClick={onCancel}>
+            <Button type="button" variant="ghost" disabled={pending} onClick={onCancel}>
               ביטול
             </Button>
           )}

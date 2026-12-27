@@ -27,9 +27,10 @@ export function ActualTime({ quoteId, estimated, initial }: { quoteId: number; e
   }
 
   return (
-    <form onSubmit={submit} className="space-y-3 border-t pt-6">
-      <Label htmlFor="actual_minutes" className="font-medium">כמה זמן זה לקח בפועל?</Label>
-      <div className="flex items-end gap-3">
+    <form onSubmit={submit} className="space-y-4 text-center">
+      <hr className="rule-gold mb-8" />
+      <Label htmlFor="actual_minutes" className="justify-center font-heading text-xl">כמה זמן זה לקח בפועל?</Label>
+      <div className="flex items-end justify-center gap-6">
         <div className="flex items-baseline gap-2">
           <input
             id="actual_minutes"
@@ -40,11 +41,11 @@ export function ActualTime({ quoteId, estimated, initial }: { quoteId: number; e
             step={1}
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            className="h-10 w-24 rounded-lg border border-input bg-background px-3 tabular-nums"
+            className="w-20 border-0 border-b border-input bg-transparent py-1.5 text-center text-lg tabular-nums outline-none focus:border-primary"
           />
           <span className="text-sm text-muted-foreground">דקות</span>
         </div>
-        <Button type="submit" variant="outline" className="h-10" disabled={pending}>
+        <Button type="submit" variant="outline" disabled={pending}>
           {pending ? "שומרת…" : "שמירה"}
         </Button>
       </div>
@@ -63,19 +64,22 @@ export function DeleteQuote({ quoteId }: { quoteId: number }) {
 
   if (!confirming) {
     return (
-      <button type="button" onClick={() => setConfirming(true)} className="text-sm text-muted-foreground hover:text-destructive">
-        מחיקת ההצעה
-      </button>
+      <div className="text-center">
+        <button type="button" onClick={() => setConfirming(true)} className="link-gold text-sm text-muted-foreground hover:text-destructive">
+          מחיקת ההצעה
+        </button>
+      </div>
     );
   }
 
   return (
-    <div role="alertdialog" aria-labelledby="delete_title" className="space-y-3 rounded-xl border border-destructive/30 p-4">
+    <div role="alertdialog" aria-labelledby="delete_title" className="space-y-4 border-y border-border py-6 text-center">
       <p id="delete_title" className="font-medium">למחוק את ההצעה והתמונה?</p>
-      <div className="flex gap-3">
+      <div className="flex items-center justify-center gap-8">
         <Button
           type="button"
           variant="destructive"
+          className="h-11 px-6"
           disabled={pending}
           onClick={() =>
             startTransition(async () => {
