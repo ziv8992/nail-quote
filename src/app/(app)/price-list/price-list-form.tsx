@@ -85,7 +85,7 @@ function MenuView({ rows, saved }: { rows: Row[]; saved: boolean }) {
   const none = <span className="text-muted-foreground/60" aria-label="חסר">—</span>;
   return (
     // Desktop: the groups flow in two columns, so the whole menu fits on one screen.
-    <div className="page-wide mt-6 space-y-8 md:columns-2 md:gap-12 xl:columns-3 md:space-y-0 [&>section]:break-inside-avoid md:[&>section]:mb-7">
+    <div className="page-wide mt-5 space-y-8 md:columns-2 md:gap-12 xl:columns-3 md:space-y-0 [&>section]:break-inside-avoid md:[&>section]:mb-5">
       <p aria-live="polite" className="sr-only">{saved ? "נשמר" : ""}</p>
       {groups.map((group) => (
         <section key={group.title}>
