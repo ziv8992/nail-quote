@@ -112,3 +112,18 @@ export function formatMinutes(total: number): string {
 export function formatPrice(n: number): string {
   return `${n.toLocaleString("he-IL")} ₪`;
 }
+
+/**
+ * Detail level of a set, for the wording of the client message. Calculated in code only.
+ * Design time = total estimated minutes minus the base treatment (gel polish / fill / build), which is
+ * always the first line of a quote. Change the limits here only.
+ */
+export const DETAIL_LIMITS = { classicMax: 15, designedMax: 45 } as const;
+export type DetailLevel = "classic" | "designed" | "artistic";
+
+export function detailLevel(q: Priced): DetailLevel {
+  const design = q.totalMinutes - (q.lines[0]?.minutes ?? 0);
+  if (design <= DETAIL_LIMITS.classicMax) return "classic";
+  if (design <= DETAIL_LIMITS.designedMax) return "designed";
+  return "artistic";
+}

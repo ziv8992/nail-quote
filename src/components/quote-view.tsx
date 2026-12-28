@@ -6,11 +6,7 @@ import { Label } from "@/components/ui/label";
 import { cn } from "cn";
 import { QuoteSummary, lineName } from "@/components/quote-summary";
 import { formatMinutes, formatPrice, type Priced } from "@/lib/pricing";
-
-/** The message for the client, in the wording the tech asked for. She can edit it before sending. */
-function clientMessage(q: Priced) {
-  return `היי! לפי התמונה ששלחת, הסט כולל: ${q.lines.map(lineName).join(", ")}. זמן משוער: ${formatMinutes(q.totalMinutes)}. מחיר: ${formatPrice(q.totalPrice)}. מתי נוח לך להגיע?`;
-}
+import { clientMessage } from "@/lib/client-message";
 
 /** Google Calendar "add event" link. Starts tomorrow at 10:00 only as a placeholder: she picks the real slot there. */
 function calendarLink(q: Priced) {
@@ -90,7 +86,7 @@ export function QuoteView({
           id="client_message"
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          rows={4}
+          rows={6}
           className="w-full border border-border bg-beige p-4 leading-relaxed outline-none focus:border-gold"
         />
         <a
