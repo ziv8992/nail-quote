@@ -1,6 +1,6 @@
 import "server-only";
 import { GoogleGenAI, ThinkingLevel } from "@google/genai";
-import { ART_LEVELS, CONFIDENCE, DETECTABLE, MODEL_KEYS, type DetectedItem } from "@/lib/items";
+import { ART_LEVELS, CONFIDENCE, CURRENT_DETECTABLE, CURRENT_KEYS, DETECTABLE, MODEL_KEYS, type DetectedItem } from "@/lib/items";
 
 // Free-tier Gemini model with image input. gemini-helium was tried first: under load it took
 // 2.5 minutes or returned 503; 3.5 Flash-Lite answers the same task in about a second.
@@ -50,6 +50,52 @@ const SCHEMA = {
   required: ["nails", "items"],
 };
 
+// With a second photo (the client's nails today): the same schema plus "current_items", from that photo only.
+const SCHEMA_WITH_CURRENT = {
+  ...SCHEMA,
+  properties: {
+    ...SCHEMA.properties,
+    current_items: {
+      type: "array",
+      description: "Only from IMAGE 2 (the current nails). Empty when none applies.",
+      items: {
+        type: "object",
+        properties: {
+          item_key: { type: "string", enum: CURRENT_KEYS },
+          count: { type: "integer", description: "For nail_repair: number of broken or cracked nails (1-10). Otherwise 1." },
+          confidence: { type: "string", enum: [...CONFIDENCE] },
+        },
+        required: ["item_key", "count", "confidence"],
+      },
+    },
+  },
+  required: ["nails", "items", "current_items"],
+};
+
+/** Put before the usual prompt when there are two photos, so "nails" and "items" stay on IMAGE 1. */
+const TWO_PHOTOS_INTRO = `There are two photos.
+IMAGE 1 is the inspiration photo: the design the client wants.
+IMAGE 2 shows the client's nails as they are today. It is NOT the inspiration.
+The instructions below about "the photo", "nails" and "items" apply to IMAGE 1 only. Do not describe, count or list anything from IMAGE 2 there: not its nails, colors, french tips, art or decorations.
+
+`;
+
+/** Added to the prompt only when the current-nails photo was sent. The inspiration instructions stay as they are. */
+function currentPrompt() {
+  const list = CURRENT_KEYS.map((k) => `- ${k}${CURRENT_DETECTABLE[k].perNail ? " (per nail)" : ""}: ${CURRENT_DETECTABLE[k].describe}`).join("\n");
+  return `
+
+Reminder: "nails" and "items" are about IMAGE 1 only.
+
+"current_items": from IMAGE 2 only, report which of these apply (closed list):
+${list}
+
+- Report one only if it is clearly visible in IMAGE 2. If you are not sure, leave it out.
+- For shape_change, compare the shape in IMAGE 2 with the shape in IMAGE 1.
+- count: for nail_repair, the number of broken or cracked nails (1-10). For the others, 1.
+- If IMAGE 2 does not show nails, return an empty current_items list.`;
+}
+
 function prompt() {
   const list = MODEL_KEYS.map((k) => `- ${k}${DETECTABLE[k].perNail ? " (per nail)" : ""}: ${DETECTABLE[k].describe}`).join("\n");
   return `You look at an inspiration photo of a manicure and identify which design components are visible.
@@ -72,6 +118,9 @@ Step 2, "items": based only on your nail descriptions, report the components and
 }
 
 export type Detection = { raw: unknown; items: DetectedItem[] };
+
+/** The optional photo of the client's current nails. Sent with the inspiration photo and never stored. */
+export type CurrentPhoto = { data: Buffer; mimeType: string };
 
 /** Waits after a 503 before trying again; two retries at most. */
 const BUSY_RETRY_DELAYS_MS = [1500, 3000];
@@ -101,7 +150,7 @@ const isOverloaded = (e: DetectionError) =>
  * Sends the image to Gemini and returns its answer, validated against the closed list.
  * On a 503 it waits briefly and tries again (twice at most), all within one GEMINI_TIMEOUT_MS budget.
  */
-export async function detectComponents(image: Buffer, mimeType: string): Promise<Detection> {
+export async function detectComponents(image: Buffer, mimeType: string, current?: CurrentPhoto): Promise<Detection> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("GEMINI_API_KEY is not set");
 
@@ -112,12 +161,22 @@ export async function detectComponents(image: Buffer, mimeType: string): Promise
     contents: [
       {
         role: "user",
-        parts: [{ inlineData: { mimeType, data: image.toString("base64") } }, { text: prompt() }],
+        parts: current
+          ? [
+              // IMAGE 1 with its instructions first, then IMAGE 2 with its own, so the two do not mix.
+              { text: "IMAGE 1 (inspiration photo):" },
+              { inlineData: { mimeType, data: image.toString("base64") } },
+              { text: TWO_PHOTOS_INTRO + prompt() },
+              { text: "IMAGE 2 (the client's nails today):" },
+              { inlineData: { mimeType: current.mimeType, data: current.data.toString("base64") } },
+              { text: currentPrompt() },
+            ]
+          : [{ inlineData: { mimeType, data: image.toString("base64") } }, { text: prompt() }],
       },
     ],
     config: {
       responseMimeType: "application/json",
-      responseJsonSchema: SCHEMA,
+      responseJsonSchema: current ? SCHEMA_WITH_CURRENT : SCHEMA,
       // temperature 0 alone still varied between runs (4 different answers in 5); a fixed seed
       // makes the same photo give the same answer (best effort on Google's side).
       temperature: 0,
@@ -138,7 +197,7 @@ export async function detectComponents(image: Buffer, mimeType: string): Promise
       } catch (e) {
         throw new DetectionError("error", e);
       }
-      return { raw, items: validate(raw) };
+      return { raw, items: current ? [...validate(raw), ...validateCurrent(raw)] : validate(raw) };
     } catch (e) {
       const err = classify(e);
       const delay = BUSY_RETRY_DELAYS_MS[attempt];
@@ -151,6 +210,26 @@ export async function detectComponents(image: Buffer, mimeType: string): Promise
       }
     }
   }
+}
+
+/** From the current-nails photo: only removal, nail_repair and shape_change, one each, sane counts. */
+export function validateCurrent(raw: unknown): DetectedItem[] {
+  const list = (raw as { current_items?: unknown })?.current_items;
+  if (!Array.isArray(list)) return [];
+  const seen = new Set<string>();
+  const out: DetectedItem[] = [];
+  for (const entry of list) {
+    const { item_key, count, confidence } = (entry ?? {}) as Record<string, unknown>;
+    if (typeof item_key !== "string" || !CURRENT_KEYS.includes(item_key) || seen.has(item_key)) continue;
+    seen.add(item_key);
+    const n = typeof count === "number" && Number.isFinite(count) ? Math.round(count) : 1;
+    out.push({
+      item_key,
+      count: CURRENT_DETECTABLE[item_key].perNail ? Math.min(10, Math.max(1, n)) : 1,
+      confidence: CONFIDENCE.includes(confidence as never) ? (confidence as DetectedItem["confidence"]) : "low",
+    });
+  }
+  return out;
 }
 
 /** Keeps only known keys, one entry per key, sane counts. Anything else is dropped. */

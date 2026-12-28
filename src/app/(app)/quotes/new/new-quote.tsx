@@ -59,15 +59,17 @@ const isArt = (key: string) => (ART_LEVELS as readonly string[]).includes(key);
 
 const MAX_SIDE = 2048;
 const MAX_UPLOAD = 5 * 1024 * 1024; // the Storage bucket limit
+/** The current-nails photo goes in the request to the server (never to Storage), so it is kept smaller. */
+const MAX_CURRENT = 3.5 * 1024 * 1024;
 const ORIGINAL_OK: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
 /**
  * The photo to send. A JPG/PNG/WebP under 5MB goes as is: re-encoding it changed what Gemini saw.
  * Anything else (HEIC, a bigger file) becomes a JPEG of at most MAX_SIDE px at quality 0.92.
  */
-async function prepareImage(file: File): Promise<{ blob: Blob; ext: string; type: string }> {
+async function prepareImage(file: File, limit = MAX_UPLOAD): Promise<{ blob: Blob; ext: string; type: string }> {
   const ext = ORIGINAL_OK[file.type];
-  if (ext && file.size <= MAX_UPLOAD) return { blob: file, ext, type: file.type };
+  if (ext && file.size <= limit) return { blob: file, ext, type: file.type };
 
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
@@ -78,7 +80,7 @@ async function prepareImage(file: File): Promise<{ blob: Blob; ext: string; type
   const blob = await new Promise<Blob>((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob failed"))), "image/jpeg", 0.92),
   );
-  if (blob.size > MAX_UPLOAD) throw new Error("too big");
+  if (blob.size > limit) throw new Error("too big");
   return { blob, ext: "jpg", type: "image/jpeg" };
 }
 
@@ -94,6 +96,10 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
   const [step, setStep] = useState<Step>("upload");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  // Optional photo of the client's nails today: kept only in the browser until it is sent for detection.
+  const [currentFile, setCurrentFile] = useState<File | null>(null);
+  const [currentPreview, setCurrentPreview] = useState<string | null>(null);
+  const [currentBlob, setCurrentBlob] = useState<Blob | null>(null);
   const [treatment, setTreatment] = useState<Treatment | null>(null);
   const [length, setLength] = useState<BuildLength | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -106,13 +112,35 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
 
   const base = treatment ? treatmentKey(treatment, length) : null;
 
+  function checkImage(f: File) {
+    if (!f.type.startsWith("image/")) return "זה לא קובץ תמונה.";
+    if (f.size > 25 * 1024 * 1024) return "התמונה גדולה מדי.";
+    return null;
+  }
+
   function pick(f: File | undefined) {
     setError(null);
     if (!f) return;
-    if (!f.type.startsWith("image/")) return setError("זה לא קובץ תמונה.");
-    if (f.size > 25 * 1024 * 1024) return setError("התמונה גדולה מדי.");
+    const problem = checkImage(f);
+    if (problem) return setError(problem);
     setFile(f);
     setPreview(URL.createObjectURL(f));
+  }
+
+  function pickCurrent(f: File | undefined) {
+    setError(null);
+    if (!f) return;
+    const problem = checkImage(f);
+    if (problem) return setError(problem);
+    setCurrentFile(f);
+    setCurrentPreview(URL.createObjectURL(f));
+    setCurrentBlob(null);
+  }
+
+  function clearCurrent() {
+    setCurrentFile(null);
+    setCurrentPreview(null);
+    setCurrentBlob(null);
   }
 
   function showResult(result: DetectResult) {
@@ -151,8 +179,25 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
         return;
       }
     }
+    // The current-nails photo is prepared once and sent with the request; it is never uploaded to Storage.
+    let current: FormData | null = null;
+    if (currentFile) {
+      let blob = currentBlob;
+      if (!blob) {
+        try {
+          blob = (await prepareImage(currentFile, MAX_CURRENT)).blob;
+          setCurrentBlob(blob);
+        } catch {
+          setError("התמונה של הציפורניים היום לא נקראה. נסי להחליף אותה.");
+          setStep("upload");
+          return;
+        }
+      }
+      current = new FormData();
+      current.append("photo", blob, "current");
+    }
     try {
-      showResult(await detect(uploaded));
+      showResult(await detect(uploaded, current));
     } catch {
       setError("החיבור לשרת נכשל.");
       setStep("failed");
@@ -176,6 +221,7 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
     setStep("upload");
     setFile(null);
     setPreview(null);
+    clearCurrent();
     setTreatment(null);
     setLength(null);
     setError(null);
@@ -386,6 +432,33 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
               accept="image/*"
               className="sr-only"
               onChange={(e) => pick(e.target.files?.[0])}
+            />
+          </label>
+        )}
+      </section>
+
+      <section aria-labelledby="current_title" className="space-y-3">
+        <h2 id="current_title" className="eyebrow text-center">הציפורניים היום (לא חובה)</h2>
+        {currentPreview ? (
+          <div className="flex flex-col items-center gap-3">
+            <span className="photo-frame photo-frame-sm size-28">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={currentPreview} alt="הציפורניים היום" className="size-full object-cover" />
+            </span>
+            <button type="button" className="link-gold text-sm" onClick={clearCurrent}>
+              הסרת התמונה
+            </button>
+          </div>
+        ) : (
+          <label className="relative flex h-24 cursor-pointer items-center justify-center bg-beige has-focus-visible:outline-2 has-focus-visible:outline-ring">
+            <span aria-hidden className="pointer-events-none absolute inset-2 border border-gold/60" />
+            העלאת תמונה
+            <input
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              aria-label="העלאת תמונה של הציפורניים היום"
+              onChange={(e) => pickCurrent(e.target.files?.[0])}
             />
           </label>
         )}

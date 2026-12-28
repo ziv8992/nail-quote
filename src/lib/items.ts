@@ -50,6 +50,20 @@ export const DETECTABLE: Record<string, { perNail: boolean; describe: string }> 
   nail_repair: { perNail: true, describe: "" }, // manual only
 };
 
+/**
+ * From the optional photo of the client's current nails, the model may report only these
+ * (all already in the price list). Never from the inspiration photo.
+ */
+export const CURRENT_DETECTABLE: Record<string, { perNail: boolean; describe: string }> = {
+  removal: { perNail: false, describe: "Old gel or polish is on the nails now and has to be removed first." },
+  nail_repair: { perNail: true, describe: "Broken, cracked or split nails. Count the NAILS that are broken or cracked." },
+  shape_change: { perNail: false, describe: "The current nail shape is clearly different from the shape in the inspiration photo." },
+};
+export const CURRENT_KEYS = Object.keys(CURRENT_DETECTABLE);
+
+/** Any component the tech may confirm: from the inspiration photo, the current-nails photo, or added by hand. */
+export const componentDef = (key: string) => DETECTABLE[key] ?? CURRENT_DETECTABLE[key];
+
 /** Keys the model is allowed to return (items with an empty describe can only be added by hand). */
 /** The three hand-painted art levels: one is reported at most, and the tech can switch it on the confirm screen. */
 export const ART_LEVELS = ["nail_art_simple", "nail_art_medium", "nail_art_complex"] as const;

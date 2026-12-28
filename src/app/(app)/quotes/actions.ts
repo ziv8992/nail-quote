@@ -1,7 +1,7 @@
 "use server";
 
-import { DetectionError, detectComponents, GEMINI_MODEL } from "@/lib/gemini";
-import { ART_LEVELS, BUILD_LENGTHS, DETECTABLE, type DetectedItem } from "@/lib/items";
+import { DetectionError, detectComponents, GEMINI_MODEL, type CurrentPhoto } from "@/lib/gemini";
+import { ART_LEVELS, BUILD_LENGTHS, componentDef, type DetectedItem } from "@/lib/items";
 import { averageMinutes, calculateQuote, type PriceItem, type Priced } from "@/lib/pricing";
 import { redirect } from "next/navigation";
 import { createClient, getUserId } from "@/lib/supabase/server";
@@ -9,6 +9,8 @@ import { createClient, getUserId } from "@/lib/supabase/server";
 const BASE_KEYS = new Set<string>(["gel_polish", "gel_fill", ...Object.keys(BUILD_LENGTHS)]);
 const MAX_BYTES = 5 * 1024 * 1024;
 const MIME: Record<string, string> = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" };
+/** The current-nails photo arrives in the request itself; the client keeps it under this size. */
+const MAX_CURRENT_BYTES = 3.5 * 1024 * 1024;
 
 const AI_ERRORS: Record<DetectionError["kind"], string> = {
   timeout: "הניתוח לקח יותר מדי זמן",
@@ -35,8 +37,12 @@ async function openQuote(imagePath: string, aiDetected: Record<string, unknown>)
   return data?.id as number | undefined;
 }
 
-/** Reads the uploaded photo (her own folder only), asks Gemini, and opens a quote with ai_detected. */
-export async function detect(imagePath: string): Promise<DetectResult> {
+/**
+ * Reads the uploaded photo (her own folder only), asks Gemini, and opens a quote with ai_detected.
+ * current: optional FormData with "photo", the client's nails today. It goes to Gemini in the same call
+ * and is then dropped: it is never written to Storage or to the database. Only what she confirms is kept.
+ */
+export async function detect(imagePath: string, current?: FormData | null): Promise<DetectResult> {
   const userId = await getUserId();
   if (!userId) return { ok: false, error: "צריך להתחבר מחדש.", aiFailed: false };
   if (!validPath(userId, imagePath)) return { ok: false, error: "קובץ התמונה לא תקין.", aiFailed: false };
@@ -48,17 +54,31 @@ export async function detect(imagePath: string): Promise<DetectResult> {
   }
   if (blob.size > MAX_BYTES) return { ok: false, error: "התמונה גדולה מדי.", aiFailed: false };
 
+  let currentPhoto: CurrentPhoto | undefined;
+  const file = current?.get("photo");
+  if (file instanceof File && file.size > 0) {
+    if (!Object.values(MIME).includes(file.type) || file.size > MAX_CURRENT_BYTES) {
+      return { ok: false, error: "התמונה של הציפורניים היום לא תקינה. נסי להחליף אותה.", aiFailed: false };
+    }
+    currentPhoto = { data: Buffer.from(await file.arrayBuffer()), mimeType: file.type };
+  }
+
   const started = Date.now();
   let result: Awaited<ReturnType<typeof detectComponents>>;
   try {
-    result = await detectComponents(Buffer.from(await blob.arrayBuffer()), MIME[imagePath.split(".").pop()!]);
+    result = await detectComponents(Buffer.from(await blob.arrayBuffer()), MIME[imagePath.split(".").pop()!], currentPhoto);
   } catch (e) {
     const kind = e instanceof DetectionError ? e.kind : "error";
-    console.error(`Gemini detection failed (${GEMINI_MODEL}, ${kind}, ${Date.now() - started}ms):`, e);
+    console.error(`Gemini detection failed (${GEMINI_MODEL}, ${kind}, ${Date.now() - started}ms${currentPhoto ? ", with current nails" : ""}):`, e);
     return { ok: false, error: AI_ERRORS[kind], aiFailed: true };
   }
 
-  const quoteId = await openQuote(imagePath, { model: GEMINI_MODEL, raw: result.raw, items: result.items });
+  const quoteId = await openQuote(imagePath, {
+    model: GEMINI_MODEL,
+    raw: result.raw,
+    items: result.items,
+    ...(currentPhoto && { current_photo: true }),
+  });
   if (!quoteId) return { ok: false, error: "לא הצלחנו לשמור את ההצעה. נסי שוב.", aiFailed: false };
   return { ok: true, quoteId, items: result.items };
 }
@@ -96,7 +116,7 @@ export async function saveConfirmation(
   const seen = new Set<string>();
   const clean: { item_key: string; count: number }[] = [];
   for (const { item_key, count } of items) {
-    const def = DETECTABLE[item_key];
+    const def = componentDef(item_key);
     if (!def || seen.has(item_key)) return { ok: false, error: "יש רכיב לא מוכר ברשימה." };
     seen.add(item_key);
     if ((ART_LEVELS as readonly string[]).includes(item_key) && clean.some((c) => (ART_LEVELS as readonly string[]).includes(c.item_key))) {
