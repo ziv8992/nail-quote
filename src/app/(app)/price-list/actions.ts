@@ -38,12 +38,20 @@ export async function savePriceList(_prev: SaveState, formData: FormData): Promi
     });
   }
 
+  if (rows.length === 0) return { error: "המחירון לא נשמר. נסי לרענן את הדף ולשמור שוב." };
+
   const supabase = await createClient();
-  // RLS limits every update to the signed-in tech's own rows.
+  // RLS limits every update to the signed-in tech's own rows. An update that RLS blocks (or a row
+  // that no longer exists) is not an error in Supabase, it just changes nothing; returning the
+  // updated row shows that it really saved.
   const results = await Promise.all(
-    rows.map(({ id, ...values }) => supabase.from("price_list").update(values).eq("id", id)),
+    rows.map(({ id, ...values }) => supabase.from("price_list").update(values).eq("id", id).select("id")),
   );
-  if (results.some((r) => r.error)) return { error: "חלק מהשורות לא נשמרו. נסי שוב." };
+  const savedCount = results.filter((r) => !r.error && r.data?.length === 1).length;
+  if (savedCount !== rows.length) {
+    console.error(`savePriceList: ${savedCount} of ${rows.length} rows updated`, results.find((r) => r.error)?.error);
+    return { error: "המחירון לא נשמר במלואו. נסי לרענן את הדף ולשמור שוב." };
+  }
 
   revalidatePath("/price-list");
   // "שמירה והמשך" on the first visit after signup.

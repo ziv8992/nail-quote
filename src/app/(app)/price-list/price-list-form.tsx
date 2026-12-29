@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Fragment, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { PRICE_GROUPS } from "@/lib/items";
@@ -49,11 +50,21 @@ function MissingDot({ id, label }: { id: string; label: string }) {
   );
 }
 
-/** View mode by default, like a salon menu; "עריכה" opens the table. The first visit after signup opens in edit mode. */
+/**
+ * View mode by default, like a salon menu; "עריכה" opens the table. The first visit after signup opens in edit mode.
+ * The rows always come from the server (props), never from a copy kept in state: with Cache Components, Next keeps
+ * pages alive in the background (<Activity>), so state from an earlier visit (e.g. the empty list right after
+ * signup) would otherwise come back when she returns. New rows from the server reset the view and the form.
+ */
 export function PriceList({ rows, welcome, title, subtitle }: { rows: Row[]; welcome: boolean; title: string; subtitle: string }) {
-  const [current, setCurrent] = useState(rows);
   const [editing, setEditing] = useState(welcome);
   const [saved, setSaved] = useState(false);
+  const [seen, setSeen] = useState({ rows, welcome, version: 0 });
+  if (seen.rows !== rows || seen.welcome !== welcome) {
+    // Fresh data from the server (a new visit or the refresh after saving): drop any stale draft.
+    setSeen({ rows, welcome, version: seen.version + 1 });
+    setEditing(welcome);
+  }
 
   return (
     <div>
@@ -68,13 +79,14 @@ export function PriceList({ rows, welcome, title, subtitle }: { rows: Row[]; wel
       </div>
       {editing ? (
         <PriceListForm
-          rows={current}
+          key={seen.version}
+          rows={rows}
           welcome={welcome}
-          onSaved={(next) => { setCurrent(next); setSaved(true); setEditing(false); }}
+          onSaved={() => { setSaved(true); setEditing(false); }}
           onCancel={() => setEditing(false)}
         />
       ) : (
-        <MenuView rows={current} saved={saved} />
+        <MenuView rows={rows} saved={saved} />
       )}
     </div>
   );
@@ -127,9 +139,10 @@ function PriceListForm({
 }: {
   rows: Row[];
   welcome: boolean;
-  onSaved: (rows: Row[]) => void;
+  onSaved: () => void;
   onCancel: () => void;
 }) {
+  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   // Controlled, so "missing" marks update while typing and survive the post-save form reset.
@@ -174,18 +187,10 @@ function PriceListForm({
           // On the welcome visit the action redirects to a new quote.
           const result = await savePriceList(undefined, data);
           if (result?.error) return setError(result.error);
-          onSaved(
-            rows.map((r) => {
-              const d = drafts[r.id];
-              return {
-                ...r,
-                minutes: d.minutes_unknown ? null : toNumber(d.minutes),
-                price: toNumber(d.price),
-                not_offered: d.not_offered,
-                minutes_unknown: d.minutes_unknown,
-              };
-            }),
-          );
+          // Read the list back from the database. Inside the same transition, the form stays on "שומרת…"
+          // and the menu appears only with the fresh rows, never with the drafts or an old copy.
+          router.refresh();
+          onSaved();
         });
       }}
       className="mt-8 space-y-6 pb-24 sm:pb-0"
