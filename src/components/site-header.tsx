@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { signOut } from "@/app/auth-actions";
 import { Logo } from "@/components/logo";
+import { NewQuoteLink } from "@/components/new-quote-link";
 import { getUserId } from "@/lib/supabase/server";
 
 export async function SiteHeader() {
@@ -16,7 +17,7 @@ export async function SiteHeader() {
         <nav className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm">
           {userId ? (
             <>
-              <Link href="/quotes/new" className="text-primary">הצעה חדשה</Link>
+              <NewQuoteLink className="text-primary" />
               <Link href="/quotes" className="hover:text-primary">ההצעות שלי</Link>
               <Link href="/price-list" className="hover:text-primary">המחירון שלי</Link>
               <form action={signOut}>

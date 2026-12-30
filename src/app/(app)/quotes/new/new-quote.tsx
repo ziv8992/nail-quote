@@ -1,6 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { NEW_QUOTE_EVENT } from "@/components/new-quote-link";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -97,7 +99,24 @@ async function prepareImage(file: File): Promise<{ blob: Blob; ext: string; type
   return { blob, ext: "jpg", type: "image/jpeg" };
 }
 
-export function NewQuote({ userId, options }: { userId: string; options: Option[] }) {
+/**
+ * Starts a clean quote (a fresh QuoteFlow) when she clicks "הצעה חדשה" in the menu, from any step, as the
+ * link under the result does. With Cache Components the page is kept alive (<Activity>): a click while
+ * already here is not a new navigation, so the menu link sends NEW_QUOTE_EVENT; arriving from another page
+ * is a fresh navigation (new bfcacheId). Back/forward still restores where she was.
+ */
+export function NewQuote(props: { userId: string; options: Option[] }) {
+  const { bfcacheId } = useRouter();
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    const restart = () => setRound((r) => r + 1);
+    window.addEventListener(NEW_QUOTE_EVENT, restart);
+    return () => window.removeEventListener(NEW_QUOTE_EVENT, restart);
+  }, []);
+  return <QuoteFlow key={`${bfcacheId}:${round}`} {...props} />;
+}
+
+function QuoteFlow({ userId, options }: { userId: string; options: Option[] }) {
   const byKey = useMemo(() => new Map(options.map((o) => [o.key, o])), [options]);
   const offered = (key: string) => byKey.has(key) && !byKey.get(key)!.notOffered;
 
