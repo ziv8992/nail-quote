@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { BASE_INCLUDES, BASE_KEYS, PRICE_GROUPS } from "@/lib/items";
+import { BASE_INCLUDES, BASE_KEYS, DESCRIPTIONS, PRICE_GROUPS } from "@/lib/items";
 import { formatMinutes, formatPrice, isMissing, type Unit } from "@/lib/pricing";
 import { savePriceList } from "./actions";
 
@@ -122,6 +122,7 @@ function MenuView({ rows, saved }: { rows: Row[]; saved: boolean }) {
                   <span aria-hidden className="leader" />
                   <span className="shrink-0 font-heading text-lg tabular-nums">{r.price != null ? formatPrice(r.price) : none}</span>
                 </div>
+                {DESCRIPTIONS[r.item_key] && <p className="mt-0.5 text-xs text-muted-foreground">{DESCRIPTIONS[r.item_key]}</p>}
                 {BASE_KEYS.includes(r.item_key) && <p className="mt-0.5 text-xs text-muted-foreground">{BASE_INCLUDES}</p>}
               </li>
             ))}
@@ -231,16 +232,21 @@ function PriceListForm({
               const dim = d.not_offered ? "opacity-40" : "";
               const canNotKnow = r.average_minutes != null;
               const unknown = canNotKnow && d.minutes_unknown;
+              // Explanation and "כולל…": in the name column on wider screens; on phones, where that column is
+              // narrow, a full-width line under the row (below the time and price fields).
+              const notes = [DESCRIPTIONS[r.item_key], BASE_KEYS.includes(r.item_key) ? BASE_INCLUDES : undefined].filter(Boolean);
+              const line = "border-b border-border/70";
               return (
                 <Fragment key={r.id}>
-                <tr className={unknown ? "" : "border-b border-border/70"}>
+                <tr className={unknown ? "" : notes.length ? `${line} max-sm:border-b-0` : line}>
                   <td className={`py-4 pe-2 align-middle ${dim}`}>
                     <input type="hidden" name="id" value={r.id} />
                     {d.not_offered && <input type="hidden" name={`not_offered_${r.id}`} value="on" />}
                     {unknown && <input type="hidden" name={`minutes_unknown_${r.id}`} value="on" />}
                     <span id={`name_${r.id}`}>{r.name_he}</span>
+                    {DESCRIPTIONS[r.item_key] && <span className="hidden text-xs text-muted-foreground sm:block">{DESCRIPTIONS[r.item_key]}</span>}
                     {r.unit === "per_nail" && <span className="block text-xs text-muted-foreground">לציפורן</span>}
-                    {BASE_KEYS.includes(r.item_key) && <span className="block text-xs text-muted-foreground">{BASE_INCLUDES}</span>}
+                    {BASE_KEYS.includes(r.item_key) && <span className="hidden text-xs text-muted-foreground sm:block">{BASE_INCLUDES}</span>}
                   </td>
                   <td className={`py-4 ps-3 align-middle ${dim}`}>
                     <div className="flex items-center gap-1.5">
@@ -304,6 +310,13 @@ function PriceListForm({
                     </button>
                   </td>
                 </tr>
+                {notes.length > 0 && (
+                  <tr className={`sm:hidden ${unknown ? "" : line}`}>
+                    <td colSpan={4} className={`pb-4 text-xs text-muted-foreground ${dim}`}>
+                      {notes.map((n) => <p key={n}>{n}</p>)}
+                    </td>
+                  </tr>
+                )}
                 {unknown && (
                   <tr className="border-b border-border/70">
                     <td colSpan={4} id={`unknown_hint_${r.id}`} className={`pb-3 text-xs text-muted-foreground ${dim}`}>

@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import {
   ART_LEVELS,
   BUILD_LENGTHS,
+  DESCRIPTIONS,
   DETECTABLE,
   FILL_TO_FULL_SET,
   FULL_SET_NAILS,
@@ -391,11 +392,13 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
         )}
 
         {addable.length > 0 && (
+          <div>
           <div className="flex items-end gap-4">
             <div className="flex-1 space-y-1">
               <Label htmlFor="add_item" className="eyebrow">הוספת רכיב</Label>
               <select
                 id="add_item"
+                aria-describedby={DESCRIPTIONS[adding] ? "add_item_desc" : undefined}
                 value={adding}
                 onChange={(e) => setAdding(e.target.value)}
                 className="w-full border-0 border-b border-input bg-transparent py-2 outline-none focus:border-primary"
@@ -409,6 +412,9 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
             <Button type="button" variant="outline" onClick={addRow} disabled={!adding}>
               הוספה
             </Button>
+          </div>
+          {/* A native list can't show a second line per option: the chosen component's explanation shows here. */}
+          {DESCRIPTIONS[adding] && <p id="add_item_desc" className="mt-1.5 text-xs text-muted-foreground">{DESCRIPTIONS[adding]}</p>}
           </div>
         )}
 

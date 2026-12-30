@@ -82,6 +82,35 @@ export const PRICE_GROUPS: { title: string; keys: string[] }[] = [
   { title: "תוספות", keys: ["shape_change", "foreign_removal", "nail_repair"] },
 ];
 
+/**
+ * One-line explanation under a component's name, in the price list (view and edit) and for "הוספת רכיב".
+ * Kept here only, for the English translation later. Components whose name already explains itself in
+ * parentheses (art levels, shape change) and the plain base treatments have none.
+ */
+export const DESCRIPTIONS: Record<string, string> = {
+  biab: "שכבת ג'ל עבה שמחזקת את הציפורן הטבעית, בלי הארכה",
+  gel_pedicure: "לק ג'ל בציפורני הרגליים",
+  gel_fill: "מילוי הצמיחה בבסיס הציפורן בבנייה קיימת",
+  removal: "הורדת לק ג'ל קיים, בלי טיפול חדש",
+  foreign_removal: "הורדת בנייה או אקריל שנעשו אצל בונה אחרת",
+  chrome: "אבקה שנותנת מראה מתכתי או מראה מראה",
+  french: "קו בצבע אחד לאורך קצה הציפורן",
+  ombre: "מעבר הדרגתי בין שני צבעים",
+  cat_eye: "ג'ל מגנטי עם פס אור שזז",
+  glitter: "נצנצים על פני הציפורן",
+  matte_top: "שכבה עליונה לא מבריקה",
+  stamping: "דוגמה מודפסת בחותמת",
+  marble: "אפקט שיש, או צבע שמתפשט בתוך הג'ל",
+  negative_space: "חלקים שקופים שנשארים בכוונה בתוך העיצוב",
+  aura: "הילה רכה של צבע במרכז הציפורן",
+  foil: "פתיתים או הדפס של נייר מתכתי",
+  stickers: "מדבקות מוכנות על הציפורן",
+  stone: "אבנים, קריסטלים, פנינים או ניטים קטנים",
+  encapsulation: "עיטור (פרחים יבשים, נצנצים, פויל) שנכנס בתוך שכבת הג'ל",
+  charms_3d: "פרח או צורה בולטת מג'ל, או צ'ארם גדול",
+  nail_repair: "בנייה מחדש של ציפורן שנשברה",
+};
+
 /** Every base treatment (the one she picks for a quote) includes this; shown under each in the price list. */
 export const BASE_INCLUDES = "כולל הסרה של לק קיים, הכנה ושיוף צורה";
 
