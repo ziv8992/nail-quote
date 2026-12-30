@@ -7,8 +7,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <Suspense fallback={<div className="h-32" />}>
         <SiteHeader />
       </Suspense>
-      {/* Pages with a two-column desktop layout mark themselves with .page-wide. */}
-      <main className="flex-1 w-full max-w-2xl mx-auto px-5 pt-6 pb-10 has-[.page-wide]:max-w-5xl">{children}</main>
+      {/* One centered column (560px) for the flow; the price list menu marks itself .page-wide, its edit table .page-list. */}
+      <main className="flex-1 w-full max-w-[35rem] mx-auto px-5 pt-8 pb-12 has-[.page-list]:max-w-2xl has-[.page-wide]:max-w-5xl">{children}</main>
     </>
   );
 }

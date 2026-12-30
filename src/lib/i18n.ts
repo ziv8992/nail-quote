@@ -27,6 +27,9 @@ const EN: Record<string, string> = {
   "הצעה": "Quote",
   "טוען…": "Loading…",
   "בחירת שפה": "Language",
+  "שלבים": "Steps",
+  "אין טיפולים פעילים": "No active treatments",
+  "אפשר להפעיל אותם במחירון.": "You can turn them on in your price list.",
 
   // Sign up / log in
   "שם": "Name",
@@ -91,7 +94,7 @@ const EN: Record<string, string> = {
   // New quote
   "מתמונה למחיר, בכמה שניות": "From photo to price in seconds",
   "התמונה": "The photo",
-  "האישור": "The check",
+  "האישור": "The review",
   "ההצעה": "The quote",
   "התמונה מהלקוחה": "The client's photo",
   "העלאת תמונה": "Upload a photo",

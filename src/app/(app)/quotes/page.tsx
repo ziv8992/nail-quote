@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { cn } from "cn";
+import { buttonVariants } from "@/components/ui/button";
 import { SIGNED_URL_SECONDS } from "@/lib/history";
 import { formatDate } from "@/lib/i18n";
 import { getT } from "@/lib/locale";
@@ -18,7 +20,7 @@ export default async function QuotesPage() {
   const { t } = await getT();
   return (
     <div>
-      <h1 className="text-center font-heading text-4xl">{t("ההצעות שלי")}</h1>
+      <h1 className="text-center font-heading text-3xl sm:text-4xl">{t("ההצעות שלי")}</h1>
       <Suspense fallback={<p className="mt-6 text-center text-muted-foreground">{t("טוען…")}</p>}>
         <QuoteList />
       </Suspense>
@@ -41,11 +43,13 @@ async function QuoteList() {
     .order("created_at", { ascending: false });
   if (error) return <p role="alert" className="mt-6 text-destructive">{t("ההצעות לא נטענו. נסי לרענן.")}</p>;
 
+  // Empty: a heading, one line and a button.
   if (!quotes.length) {
     return (
-      <div className="mt-8 space-y-4 text-center">
-        <p className="text-muted-foreground">{t("עוד אין הצעות")}</p>
-        <Link href="/quotes/new" className="link-gold">{t("הצעה חדשה")}</Link>
+      <div className="mt-10 space-y-4 text-center">
+        <h2 className="font-heading text-2xl">{t("עוד אין הצעות")}</h2>
+        <p className="text-muted-foreground">{t("הצעה ראשונה, מתמונה אחת")}</p>
+        <Link href="/quotes/new" className={cn(buttonVariants(), "mt-4 h-12 w-full")}>{t("הצעה חדשה")}</Link>
       </div>
     );
   }
@@ -70,22 +74,23 @@ async function QuoteList() {
       ) : (
         <p className="mt-2 text-center text-muted-foreground">{t("כל מה ששלחת ללקוחות")}</p>
       )}
-      <ul className="mt-10 divide-y divide-border">
+      {/* Rows: a small photo, the date (and treatment), then the price and time; a thin line between rows. */}
+      <ul className="mt-10 divide-y divide-border border-y border-border">
         {quotes.map((q) => {
           const url = q.image_path ? urlByPath.get(q.image_path) : undefined;
           const treatment = t(treatmentName((q.corrected as { treatment?: string } | null)?.treatment));
           return (
             <li key={q.id}>
-              <Link href={`/quotes/${q.id}`} className="flex items-center gap-4 py-5 transition-colors hover:bg-beige focus-visible:bg-beige">
+              <Link href={`/quotes/${q.id}`} className="flex items-center gap-4 py-4 transition-colors hover:bg-beige focus-visible:bg-beige">
                 {url ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <span className="photo-frame photo-frame-sm size-16 shrink-0"><img src={url} alt="" className="size-full object-cover" /></span>
+                  <span className="photo-frame photo-frame-sm size-14 shrink-0"><img src={url} alt="" className="size-full object-cover" /></span>
                 ) : (
-                  <span className="size-16 shrink-0 bg-beige" />
+                  <span className="size-14 shrink-0 bg-beige" />
                 )}
                 <div className="min-w-0 flex-1">
-                  <p>{treatment}</p>
-                  <p className="text-sm text-muted-foreground">{formatDate(q.created_at, locale)}</p>
+                  <p>{formatDate(q.created_at, locale)}</p>
+                  <p className="text-sm text-muted-foreground">{treatment}</p>
                 </div>
                 <div className="shrink-0 text-end">
                   <p className="font-heading text-xl tabular-nums">{formatPrice(Number(q.price), locale)}</p>

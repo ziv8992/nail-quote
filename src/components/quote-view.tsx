@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { cn } from "cn";
 import { useLocale } from "@/components/locale-provider";
 import { tr, type Locale } from "@/lib/i18n";
+import { StickyAction } from "@/components/flow";
 import { QuoteSummary, lineName } from "@/components/quote-summary";
 import { formatMinutes, formatPrice, type Priced } from "@/lib/pricing";
 import { clientMessage } from "@/lib/client-message";
@@ -40,12 +41,15 @@ export function QuoteView({
   imageUrl,
   title,
   subtitle,
+  pinAction = false,
   children,
 }: {
   quote: Priced;
   imageUrl?: string | null;
   title?: string;
   subtitle?: string;
+  /** In the quote flow, "שליחה בוואטסאפ" is the step's main button: pinned to the bottom on phones (the page adds PinnedRoom at its end). */
+  pinAction?: boolean;
   /** Extra sections under the message (history: actual time, delete). */
   children?: React.ReactNode;
 }) {
@@ -67,23 +71,34 @@ export function QuoteView({
     setTimeout(() => setCopied(false), 2000);
   }
 
+  const send = (
+    <a
+      href={`https://wa.me/?text=${encodeURIComponent(message)}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={cn(buttonVariants(), "h-12 w-full")}
+    >
+      {t("שליחה בוואטסאפ")}
+    </a>
+  );
+
   return (
-    // Desktop: photo and numbers on one side, message and actions on the other, so it all fits one screen.
-    <div className="page-wide space-y-8 md:grid md:grid-cols-2 md:items-start md:gap-12 md:space-y-0">
+    // One centered column: photo, the receipt, then the message and its actions.
+    <div className="space-y-10">
       <div>
         {imageUrl && (
-          <div className="photo-frame photo-melt -mx-5 mb-1 aspect-[16/10] sm:mx-0 md:aspect-[2/1]">
+          <div className="photo-frame photo-melt -mx-5 mb-2 aspect-[16/10] sm:mx-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={imageUrl} alt={t("תמונת ההשראה")} className="size-full object-cover" />
           </div>
         )}
-        <h2 className="text-center font-heading text-2xl sm:text-3xl">{title ?? t("ההצעה שלך")}</h2>
+        <h1 className="text-center font-heading text-3xl">{title ?? t("ההצעה שלך")}</h1>
         {subtitle && <p className="mt-1 text-center text-sm text-muted-foreground">{subtitle}</p>}
-        <div className="mb-4" />
-        <QuoteSummary quote={quote} />
+        <div className="mt-6">
+          <QuoteSummary quote={quote} />
+        </div>
       </div>
 
-      <div className="space-y-8">
       <section className="space-y-3">
         <Label htmlFor="client_message" className="eyebrow">{t("הודעה ללקוחה")}</Label>
         <textarea
@@ -93,14 +108,7 @@ export function QuoteView({
           rows={6}
           className="w-full border border-border bg-beige p-4 leading-relaxed outline-none focus:border-gold"
         />
-        <a
-          href={`https://wa.me/?text=${encodeURIComponent(message)}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={cn(buttonVariants(), "h-12 w-full")}
-        >
-          {t("שליחה בוואטסאפ")}
-        </a>
+        {pinAction ? <StickyAction room={false}>{send}</StickyAction> : send}
         <div className="flex items-center justify-center gap-8 pt-2 text-sm">
           <a href={calendarLink(quote, locale)} target="_blank" rel="noopener noreferrer" className="link-gold">
             {t("הוספה ליומן")}
@@ -112,7 +120,6 @@ export function QuoteView({
         <span aria-live="polite" className="sr-only">{copied ? t("ההודעה הועתקה") : ""}</span>
       </section>
       {children}
-      </div>
     </div>
   );
 }

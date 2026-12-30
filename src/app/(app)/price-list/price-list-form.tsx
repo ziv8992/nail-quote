@@ -202,7 +202,7 @@ function PriceListForm({
           onSaved();
         });
       }}
-      className="mt-8 space-y-6 pb-24 sm:pb-0"
+      className="page-list mt-8 space-y-6 pb-24 sm:pb-0"
     >
       {welcome && <input type="hidden" name="then" value="new-quote" />}
       {anyMissing && (

@@ -13,35 +13,39 @@ export const lineName = (l: Priced["lines"][number], locale: Locale) => {
   return l.count > 1 ? tr(locale, "{name} ({count} ציפורניים)", { name, count: l.count }) : name;
 };
 
-/** Estimated time and recommended price, large between two gold rules, then the breakdown. */
+/**
+ * Like a salon receipt: the estimated time and the suggested price large in the heading font, between gold rules,
+ * then the breakdown as menu rows (name and minutes, a dotted leader, the price).
+ */
 export function QuoteSummary({ quote }: { quote: Priced }) {
   const locale = useLocale();
   const t = (he: string) => tr(locale, he);
   return (
     <div>
       <hr className="rule-gold" />
-      <dl className="grid grid-cols-2 py-4 text-center">
-        <div>
+      <dl className="grid grid-cols-2 py-6 text-center">
+        <div className="px-2">
           <dt className="eyebrow">{t("זמן משוער")}</dt>
-          <dd className="mt-2 px-1 font-heading text-[1.75rem] leading-tight text-balance break-words sm:text-4xl">{keepUnit(formatMinutes(quote.totalMinutes, locale))}</dd>
+          <dd className="mt-2 font-heading text-[2rem] leading-tight text-balance sm:text-[2.75rem]">{keepUnit(formatMinutes(quote.totalMinutes, locale))}</dd>
         </div>
-        <div className="border-s border-border">
+        <div className="border-s border-border px-2">
           <dt className="eyebrow">{t("מחיר מומלץ")}</dt>
-          <dd className="mt-2 px-1 font-heading text-[1.75rem] leading-tight tabular-nums break-words sm:text-4xl">{formatPrice(quote.totalPrice, locale)}</dd>
+          <dd className="mt-2 font-heading text-[2rem] leading-tight tabular-nums sm:text-[2.75rem]">{formatPrice(quote.totalPrice, locale)}</dd>
         </div>
       </dl>
       <hr className="rule-gold" />
-      <ul className="mt-2 divide-y divide-border">
+      <ul className="space-y-3 pt-6">
         {quote.lines.map((l) => (
-          <li key={l.name} className="flex items-baseline justify-between gap-4 py-2">
-            <div className="min-w-0 flex-1">
-              <p>
+          <li key={l.name}>
+            <div className="flex items-baseline gap-3">
+              <span>
                 {lineName(l, locale)}
-                <span className="ms-2 text-sm text-muted-foreground">{formatMinutes(l.minutes, locale)}</span>
-              </p>
-              {l.averageTime && <p className="text-xs text-muted-foreground">{t(AVERAGE_TIME_LABEL)}</p>}
+                <span className="ms-2 text-xs text-muted-foreground">{formatMinutes(l.minutes, locale)}</span>
+              </span>
+              <span aria-hidden className="leader" />
+              <span className="shrink-0 font-heading text-lg tabular-nums">{formatPrice(l.price, locale)}</span>
             </div>
-            <p className="shrink-0 tabular-nums">{formatPrice(l.price, locale)}</p>
+            {l.averageTime && <p className="mt-0.5 text-xs text-muted-foreground">{t(AVERAGE_TIME_LABEL)}</p>}
           </li>
         ))}
       </ul>

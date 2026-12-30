@@ -2,10 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { Steps, StickyAction } from "@/components/flow";
 import { useLocale, useT } from "@/components/locale-provider";
 import { NEW_QUOTE_EVENT } from "@/components/new-quote-link";
 import { describe } from "@/lib/i18n";
-import { Button } from "@/components/ui/button";
+import { cn } from "cn";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
   ART_LEVELS,
@@ -39,7 +42,24 @@ const WAIT_MESSAGES = [
 ];
 const SLOW_AFTER_MS = 20_000;
 
-/** Waiting screen: the photo with a soft scan line, and a sentence that changes every 1.5 seconds. */
+/**
+ * The 4:5 portrait frame with a gold line inside: beige and empty for the upload, filled by the photo after it
+ * (and while it is analyzed). Children sit inside the frame, under the gold line.
+ */
+function PortraitFrame({ preview, alt, children }: { preview?: string | null; alt?: string; children?: React.ReactNode }) {
+  return (
+    <span className="relative mx-auto block aspect-[4/5] w-full max-w-[17.5rem] overflow-hidden bg-beige">
+      {preview && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={preview} alt={alt ?? ""} className="absolute inset-0 size-full object-cover" />
+      )}
+      {children}
+      <span aria-hidden className="pointer-events-none absolute inset-3 border border-gold" />
+    </span>
+  );
+}
+
+/** Waiting screen: the photo with a thin gold line scanning it, and a sentence that changes every 1.5 seconds. */
 function Detecting({ preview }: { preview: string | null }) {
   const t = useT();
   const [tick, setTick] = useState(0);
@@ -53,13 +73,12 @@ function Detecting({ preview }: { preview: string | null }) {
     };
   }, []);
   return (
-    <div className="space-y-6" role="status" aria-live="polite">
+    <div className="space-y-10" role="status" aria-live="polite">
+      <Steps current={1} />
       {preview && (
-        <div className="photo-frame relative mx-auto aspect-square w-full max-w-xs">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={preview} alt={t("תמונת ההשראה בזיהוי")} className="size-full object-cover" />
-          <div aria-hidden className="scan-line" />
-        </div>
+        <PortraitFrame preview={preview} alt={t("תמונת ההשראה בזיהוי")}>
+          <span aria-hidden className="scan-line" />
+        </PortraitFrame>
       )}
       <p key={tick} className="wait-message text-center font-heading text-xl">
         {t(WAIT_MESSAGES[tick % WAIT_MESSAGES.length])}
@@ -294,29 +313,26 @@ function QuoteFlow({ userId, options }: { userId: string; options: Option[] }) {
 
   if (step === "failed") {
     return (
-      <div className="space-y-8 text-center">
-        {preview && (
-          <span className="photo-frame mx-auto aspect-square w-full max-w-xs">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={preview} alt={t("תמונת ההשראה")} className="size-full object-cover" />
-          </span>
-        )}
+      <div className="space-y-10 text-center">
+        <Steps current={1} />
+        {preview && <PortraitFrame preview={preview} alt={t("תמונת ההשראה")} />}
         <p role="alert" className="font-heading text-2xl">{error}</p>
-        <div className="space-y-4">
+        <Button variant="outline" onClick={addManually} disabled={saving}>
+          {t("להוסיף רכיבים ידנית")}
+        </Button>
+        <StickyAction>
           <Button className="h-12 w-full" onClick={runDetection} disabled={saving}>
             {t("לנסות שוב")}
           </Button>
-          <Button variant="outline" onClick={addManually} disabled={saving}>
-            {t("להוסיף רכיבים ידנית")}
-          </Button>
-        </div>
+        </StickyAction>
       </div>
     );
   }
 
   if (step === "confirm") {
     return (
-      <div className="space-y-8">
+      <div className="space-y-10">
+        <Steps current={2} />
         <div className="flex flex-col items-center text-center">
           {preview && (
             <span className="photo-frame photo-frame-sm size-28">
@@ -324,7 +340,7 @@ function QuoteFlow({ userId, options }: { userId: string; options: Option[] }) {
               <img src={preview} alt={t("תמונת ההשראה")} className="size-full object-cover" />
             </span>
           )}
-          <h2 className="mt-6 font-heading text-3xl">{t("זה מה שראינו")}</h2>
+          <h1 className="mt-6 font-heading text-3xl">{t("זה מה שראינו")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("אפשר לתקן לפני שממשיכים")}</p>
           <p className="eyebrow mt-4">{treatmentText}</p>
         </div>
@@ -445,51 +461,58 @@ function QuoteFlow({ userId, options }: { userId: string; options: Option[] }) {
         )}
 
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <Button className="h-12 w-full" onClick={save} disabled={saving}>
-          {saving ? t("שומרת…") : t("אישור ושמירה")}
-        </Button>
+        <StickyAction>
+          <Button className="h-12 w-full" onClick={save} disabled={saving}>
+            {saving ? t("שומרת…") : t("אישור ושמירה")}
+          </Button>
+        </StickyAction>
+      </div>
+    );
+  }
+
+  // Nothing to quote from until a base treatment is offered in her price list.
+  if (treatments.length === 0) {
+    return (
+      <div className="space-y-4 pt-6 text-center">
+        <h1 className="font-heading text-3xl">{t("אין טיפולים פעילים")}</h1>
+        <p className="text-muted-foreground">{t("אפשר להפעיל אותם במחירון.")}</p>
+        <Link href="/price-list" className={cn(buttonVariants(), "mt-4 h-12 w-full")}>
+          {t("המחירון שלי")}
+        </Link>
       </div>
     );
   }
 
   return (
     <div className="space-y-10">
-      <div className="text-center">
-        <h1 className="font-heading text-4xl">{t("הצעה חדשה")}</h1>
-        <p className="mt-2 text-muted-foreground">{t("מתמונה למחיר, בכמה שניות")}</p>
-      </div>
+      <h1 className="sr-only">{t("הצעה חדשה")}</h1>
+      <Steps current={1} />
 
-      <section aria-labelledby="photo_title" className="space-y-3">
-        <h2 id="photo_title" className="eyebrow text-center">{t("התמונה מהלקוחה")}</h2>
+      <section aria-label={t("התמונה מהלקוחה")} className="flex flex-col items-center gap-4">
         {preview ? (
-          <div className="flex flex-col items-center gap-4">
-            <span className="photo-frame aspect-square w-full max-w-xs">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={preview} alt={t("התמונה שנבחרה")} className="size-full object-cover" />
-            </span>
+          <>
+            <PortraitFrame preview={preview} alt={t("התמונה שנבחרה")} />
             <button type="button" className="link-gold text-sm" onClick={() => { setFile(null); setPreview(null); setPath(null); }}>
               {t("החלפת תמונה")}
             </button>
-          </div>
+          </>
         ) : (
-          <label className="relative flex h-44 cursor-pointer items-center justify-center bg-beige text-lg has-focus-visible:outline-2 has-focus-visible:outline-ring">
-            <span aria-hidden className="pointer-events-none absolute inset-3 border border-gold" />
-            {t("העלאת תמונה")}
-            <input
-              type="file"
-              accept="image/*"
-              className="sr-only"
-              onChange={(e) => pick(e.target.files?.[0])}
-            />
+          <label className="block w-full cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-ring">
+            <PortraitFrame>
+              <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-8 text-center">
+                <span className="font-heading text-2xl">{t("העלאת תמונה")}</span>
+                <span className="text-sm text-muted-foreground">{t("מוואטסאפ, מהגלריה או מהמצלמה")}</span>
+              </span>
+            </PortraitFrame>
+            <input type="file" accept="image/*" className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
           </label>
         )}
       </section>
 
+      <hr className="rule-gold" />
+
       <fieldset className="space-y-5 text-center">
-        <legend className="eyebrow mx-auto mb-4">{t("הבסיס")}</legend>
-        {treatments.length === 0 && (
-          <p className="text-sm text-muted-foreground">{t("אין טיפולים פעילים במחירון.")}</p>
-        )}
+        <legend className="eyebrow mx-auto mb-5">{t("הבסיס")}</legend>
         <div className="flex flex-wrap justify-center gap-x-8 gap-y-4">
           {treatments.map((tr) => (
             <label key={tr} className="choice text-lg">
@@ -518,9 +541,11 @@ function QuoteFlow({ userId, options }: { userId: string; options: Option[] }) {
       </fieldset>
 
       {error && <p role="alert" className="text-center text-sm text-destructive">{error}</p>}
-      <Button className="h-12 w-full" onClick={runDetection} disabled={!file || !base}>
-        {t("ניתוח העיצוב")}
-      </Button>
+      <StickyAction>
+        <Button className="h-12 w-full" onClick={runDetection} disabled={!file || !base}>
+          {t("ניתוח העיצוב")}
+        </Button>
+      </StickyAction>
     </div>
   );
 }

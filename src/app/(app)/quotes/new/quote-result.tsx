@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { PinnedRoom, Steps, StickyAction } from "@/components/flow";
 import { QuoteView } from "@/components/quote-view";
 import { useT } from "@/components/locale-provider";
 import { completeQuote, type Entry, type MissingValue, type PriceOutcome, type Priced } from "../actions";
@@ -61,9 +62,10 @@ function MissingForm({ quoteId, missing, onDone }: { quoteId: number; missing: M
   }
 
   return (
-    <form onSubmit={submit} className="space-y-8">
+    <form onSubmit={submit} className="space-y-10">
+      <Steps current={3} />
       <div className="text-center">
-        <h2 className="font-heading text-3xl">{t("עוד פרט קטן")}</h2>
+        <h1 className="font-heading text-3xl">{t("עוד פרט קטן")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t("חסר במחירון שלך")}</p>
       </div>
       <ul className="divide-y divide-border border-y border-gold">
@@ -118,9 +120,11 @@ function MissingForm({ quoteId, missing, onDone }: { quoteId: number; missing: M
         })}
       </ul>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <Button type="submit" className="h-12 w-full" disabled={pending}>
-        {pending ? t("מחשבת…") : t("המשך")}
-      </Button>
+      <StickyAction>
+        <Button type="submit" className="h-12 w-full" disabled={pending}>
+          {pending ? t("מחשבת…") : t("המשך")}
+        </Button>
+      </StickyAction>
     </form>
   );
 }
@@ -128,13 +132,15 @@ function MissingForm({ quoteId, missing, onDone }: { quoteId: number; missing: M
 function Breakdown({ quote, imageUrl, onNew }: { quote: Priced; imageUrl: string | null; onNew: () => void }) {
   const t = useT();
   return (
-    <div className="space-y-8">
-      <QuoteView quote={quote} imageUrl={imageUrl} />
+    <div className="space-y-10">
+      <Steps current={3} />
+      <QuoteView quote={quote} imageUrl={imageUrl} pinAction />
       <div className="text-center">
-      <Button variant="ghost" onClick={onNew}>
-        {t("הצעה חדשה")}
-      </Button>
+        <Button variant="ghost" onClick={onNew}>
+          {t("הצעה חדשה")}
+        </Button>
       </div>
+      <PinnedRoom />
     </div>
   );
 }

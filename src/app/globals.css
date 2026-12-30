@@ -117,23 +117,18 @@
     @apply font-sans;
   }
 }
-/* Waiting screen for detection: a soft scan line over the photo, and a fade for each sentence. */
+/* Waiting screen for detection: a thin gold line scans the photo, and a fade for each sentence. */
 .scan-line {
   position: absolute;
   inset-inline: 0;
   top: 0;
-  height: 22%;
-  background: linear-gradient(
-    to bottom,
-    transparent,
-    color-mix(in oklab, var(--primary) 28%, transparent) 85%,
-    color-mix(in oklab, var(--primary) 70%, white)
-  );
-  animation: scan 2.4s ease-in-out infinite alternate;
+  height: 1px;
+  background: var(--gold);
+  animation: scan 2.6s ease-in-out infinite alternate;
 }
 @keyframes scan {
-  from { transform: translateY(-100%); }
-  to { transform: translateY(455%); }
+  from { top: 4%; }
+  to { top: 96%; }
 }
 .wait-message {
   animation: wait-in 0.4s ease-out;
@@ -142,7 +137,7 @@
   from { opacity: 0.25; transform: translateY(4px); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .scan-line { animation: none; top: auto; bottom: 0; height: 3px; background: var(--primary); }
+  .scan-line { display: none; } /* text only */
   .wait-message { animation: none; }
 }
 
@@ -198,7 +193,7 @@
 .check:checked { background: var(--primary); box-shadow: inset 0 0 0 3px #fff; }
 .check:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 
-/* Choices shown as text; the chosen one is underlined. */
+/* Choices shown as text in the secondary color; the chosen one in fuchsia with a gold line. */
 .choice {
   cursor: pointer;
   padding-bottom: 0.35rem;
@@ -207,7 +202,7 @@
   transition: color 0.15s, border-color 0.15s;
 }
 .choice:hover { color: var(--foreground); }
-.choice:has(input:checked) { color: var(--foreground); border-bottom-color: var(--primary); }
+.choice:has(input:checked) { color: var(--primary); border-bottom-color: var(--gold); }
 .choice:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 4px; }
 .choice:has(input:disabled) { cursor: not-allowed; opacity: 0.5; }
 
