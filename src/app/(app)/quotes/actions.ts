@@ -1,12 +1,11 @@
 "use server";
 
 import { DetectionError, detectComponents, GEMINI_MODEL } from "@/lib/gemini";
-import { ART_LEVELS, BUILD_LENGTHS, DETECTABLE, type DetectedItem } from "@/lib/items";
+import { ART_LEVELS, BASE_KEYS, DETECTABLE, INCLUDED_IN_BASE, STANDALONE, type DetectedItem } from "@/lib/items";
 import { averageMinutes, calculateQuote, type PriceItem, type Priced } from "@/lib/pricing";
 import { redirect } from "next/navigation";
 import { createClient, getUserId } from "@/lib/supabase/server";
 
-const BASE_KEYS = new Set<string>(["gel_polish", "gel_fill", ...Object.keys(BUILD_LENGTHS)]);
 const MAX_BYTES = 5 * 1024 * 1024;
 const MIME: Record<string, string> = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" };
 
@@ -17,7 +16,8 @@ const AI_ERRORS: Record<DetectionError["kind"], string> = {
 };
 
 export type DetectResult =
-  | { ok: true; quoteId: number; items: DetectedItem[] }
+  /** nailsSeen: how many nails the AI described (its "nails" list), for "להשלים ל-10"; null when unknown. */
+  | { ok: true; quoteId: number; items: DetectedItem[]; nailsSeen: number | null }
   /** aiFailed: the photo is fine, only the AI failed; she can retry or add items by hand. */
   | { ok: false; error: string; aiFailed: boolean };
 
@@ -60,7 +60,9 @@ export async function detect(imagePath: string): Promise<DetectResult> {
 
   const quoteId = await openQuote(imagePath, { model: GEMINI_MODEL, raw: result.raw, items: result.items });
   if (!quoteId) return { ok: false, error: "לא הצלחנו לשמור את ההצעה. נסי שוב.", aiFailed: false };
-  return { ok: true, quoteId, items: result.items };
+  const nails = (result.raw as { nails?: unknown })?.nails;
+  const nailsSeen = Array.isArray(nails) && nails.length > 0 ? nails.length : null;
+  return { ok: true, quoteId, items: result.items, nailsSeen };
 }
 
 /** After a failed detection: opens the quote with an empty list, for adding items by hand. */
@@ -70,7 +72,7 @@ export async function openManual(imagePath: string): Promise<DetectResult> {
   if (!validPath(userId, imagePath)) return { ok: false, error: "קובץ התמונה לא תקין.", aiFailed: false };
   const quoteId = await openQuote(imagePath, { model: GEMINI_MODEL, error: true, items: [] });
   if (!quoteId) return { ok: false, error: "לא הצלחנו לשמור את ההצעה. נסי שוב.", aiFailed: false };
-  return { ok: true, quoteId, items: [] };
+  return { ok: true, quoteId, items: [], nailsSeen: null };
 }
 
 /** A confirmed component she still has to fill in before the quote can be calculated. */
@@ -91,13 +93,16 @@ export async function saveConfirmation(
 ): Promise<PriceOutcome> {
   const userId = await getUserId();
   if (!userId) return { ok: false, error: "צריך להתחבר מחדש." };
-  if (!BASE_KEYS.has(treatment)) return { ok: false, error: "צריך לבחור סוג טיפול." };
+  if (!BASE_KEYS.includes(treatment)) return { ok: false, error: "צריך לבחור סוג טיפול." };
 
   const seen = new Set<string>();
   const clean: { item_key: string; count: number }[] = [];
   for (const { item_key, count } of items) {
     const def = DETECTABLE[item_key];
-    if (!def || seen.has(item_key)) return { ok: false, error: "יש רכיב לא מוכר ברשימה." };
+    // "הסרה בלבד" and what the base includes are never part of a set quote.
+    if (!def || seen.has(item_key) || STANDALONE.includes(item_key) || INCLUDED_IN_BASE.includes(item_key)) {
+      return { ok: false, error: "יש רכיב לא מוכר ברשימה." };
+    }
     seen.add(item_key);
     if ((ART_LEVELS as readonly string[]).includes(item_key) && clean.some((c) => (ART_LEVELS as readonly string[]).includes(c.item_key))) {
       return { ok: false, error: "אפשר לבחור רמת ציור אחת בלבד." };

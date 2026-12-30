@@ -3,6 +3,8 @@
 //       fallback and the result marks it. If neither exists, she is asked to enter it.
 // Price: only her own price. No fallback: a missing price stops the calculation.
 
+import { INCLUDED_IN_BASE, STANDALONE } from "@/lib/items";
+
 export type Unit = "per_set" | "per_nail";
 
 export type PriceItem = {
@@ -19,9 +21,15 @@ export type QuoteLine = { item: PriceItem; count: number };
 
 export const AVERAGE_TIME_LABEL = "אומדן ממוצע, לא הזמן שלך";
 
-/** For the price list page: an offered component missing her own time or price. */
-export function isMissing(item: PriceItem): { time: boolean; price: boolean } {
+/**
+ * For the price list page: an offered component missing her own time or price.
+ * A standalone service ("הסרה בלבד") and what the base already includes are optional, never missing.
+ */
+export function isMissing(item: PriceItem & { item_key?: string }): { time: boolean; price: boolean } {
   if (item.not_offered) return { time: false, price: false };
+  if (item.item_key && (STANDALONE.includes(item.item_key) || INCLUDED_IN_BASE.includes(item.item_key))) {
+    return { time: false, price: false };
+  }
   return { time: item.minutes == null && !item.minutes_unknown, price: item.price == null };
 }
 
@@ -69,7 +77,8 @@ export function calculateQuote(lines: QuoteLine[]): QuoteResult {
   return {
     ok: true,
     lines: out,
-    totalMinutes: out.reduce((s, l) => s + l.minutes, 0),
+    // The total is always rounded up to the next 5 minutes; the lines keep their exact minutes.
+    totalMinutes: roundUpTo5(out.reduce((s, l) => s + l.minutes, 0)),
     totalPrice: out.reduce((s, l) => s + l.price, 0),
     usesAverageTime: out.some((l) => l.averageTime),
   };
@@ -100,6 +109,15 @@ export function deviationSummary(avg: number): string {
   return `בממוצע את מסיימת ${formatMinutes(Math.abs(avg))} ${avg > 0 ? "אחרי" : "לפני"} ההערכה`;
 }
 
+/**
+ * The estimated total, rounded up to the next 5 minutes (71 → 75, 47 → 50, 80 stays 80). Used for the total
+ * on the quote screen, in the client message, the calendar link and history. Safe to apply twice, so
+ * history also rounds quotes saved before rounding existed.
+ */
+export function roundUpTo5(minutes: number): number {
+  return Math.ceil(minutes / 5) * 5;
+}
+
 export function formatMinutes(total: number): string {
   const h = Math.floor(total / 60);
   const m = total % 60;
@@ -115,14 +133,14 @@ export function formatPrice(n: number): string {
 
 /**
  * Detail level of a set, for the wording of the client message. Calculated in code only.
- * Design time = total estimated minutes minus the base treatment (gel polish / fill / build), which is
- * always the first line of a quote. Change the limits here only.
+ * Design time = the exact sum of the lines minus the base treatment (always the first line of a quote).
+ * The rounded total is not used, so rounding never moves a classic set to "designed". Change the limits here only.
  */
 export const DETAIL_LIMITS = { classicMax: 15, designedMax: 45 } as const;
 export type DetailLevel = "classic" | "designed" | "artistic";
 
 export function detailLevel(q: Priced): DetailLevel {
-  const design = q.totalMinutes - (q.lines[0]?.minutes ?? 0);
+  const design = q.lines.slice(1).reduce((s, l) => s + l.minutes, 0);
   if (design <= DETAIL_LIMITS.classicMax) return "classic";
   if (design <= DETAIL_LIMITS.designedMax) return "designed";
   return "artistic";

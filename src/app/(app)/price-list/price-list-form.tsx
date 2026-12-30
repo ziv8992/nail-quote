@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { PRICE_GROUPS } from "@/lib/items";
+import { BASE_INCLUDES, BASE_KEYS, PRICE_GROUPS } from "@/lib/items";
 import { formatMinutes, formatPrice, isMissing, type Unit } from "@/lib/pricing";
 import { savePriceList } from "./actions";
 
@@ -122,6 +122,7 @@ function MenuView({ rows, saved }: { rows: Row[]; saved: boolean }) {
                   <span aria-hidden className="leader" />
                   <span className="shrink-0 font-heading text-lg tabular-nums">{r.price != null ? formatPrice(r.price) : none}</span>
                 </div>
+                {BASE_KEYS.includes(r.item_key) && <p className="mt-0.5 text-xs text-muted-foreground">{BASE_INCLUDES}</p>}
               </li>
             ))}
           </ul>
@@ -239,6 +240,7 @@ function PriceListForm({
                     {unknown && <input type="hidden" name={`minutes_unknown_${r.id}`} value="on" />}
                     <span id={`name_${r.id}`}>{r.name_he}</span>
                     {r.unit === "per_nail" && <span className="block text-xs text-muted-foreground">לציפורן</span>}
+                    {BASE_KEYS.includes(r.item_key) && <span className="block text-xs text-muted-foreground">{BASE_INCLUDES}</span>}
                   </td>
                   <td className={`py-4 ps-3 align-middle ${dim}`}>
                     <div className="flex items-center gap-1.5">

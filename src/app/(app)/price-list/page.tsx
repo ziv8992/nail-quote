@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { INCLUDED_IN_BASE } from "@/lib/items";
 import { averageMinutes } from "@/lib/pricing";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import { PriceList as PriceListView, type Row } from "./price-list-form";
@@ -29,7 +30,8 @@ async function PriceList({ searchParams }: { searchParams: Promise<{ welcome?: s
     supabase.from("default_times").select("key, min_minutes, max_minutes"),
   ]);
 
-  const rows: Row[] = (items ?? []).map((i) => ({
+  // What every base treatment already includes (cuticle care) is not a row of its own. Its row stays in the database.
+  const rows: Row[] = (items ?? []).filter((i) => !INCLUDED_IN_BASE.includes(i.item_key)).map((i) => ({
     id: i.id,
     item_key: i.item_key,
     name_he: i.name_he,

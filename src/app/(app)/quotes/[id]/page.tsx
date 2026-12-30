@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { QuoteView } from "@/components/quote-view";
 import { formatDate, SIGNED_URL_SECONDS } from "@/lib/history";
 import { treatmentName } from "@/lib/items";
-import { formatMinutes, formatPrice, type Priced } from "@/lib/pricing";
+import { formatMinutes, formatPrice, roundUpTo5, type Priced } from "@/lib/pricing";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import { ActualTime, DeleteQuote } from "./quote-actions";
 
@@ -41,14 +41,17 @@ async function QuoteDetail({ id }: { id: string }) {
   const { data: signed } = q.image_path
     ? await supabase.storage.from("inspiration").createSignedUrl(q.image_path, SIGNED_URL_SECONDS)
     : { data: null };
-  const breakdown = q.breakdown as Priced | null;
+  // Totals rounded up to 5 minutes, also for quotes saved before rounding (rounding twice changes nothing).
+  const estimated = roundUpTo5(q.estimated_minutes!);
+  const saved = q.breakdown as Priced | null;
+  const breakdown = saved ? { ...saved, totalMinutes: roundUpTo5(saved.totalMinutes) } : null;
   const treatment = treatmentName((q.corrected as { treatment?: string } | null)?.treatment);
 
   return (
     <div className="mt-4 space-y-12">
       {breakdown ? (
         <QuoteView quote={breakdown} imageUrl={signed?.signedUrl} title={treatment} subtitle={formatDate(q.created_at)}>
-          <ActualTime quoteId={q.id} estimated={q.estimated_minutes!} initial={q.actual_minutes} />
+          <ActualTime quoteId={q.id} estimated={estimated} initial={q.actual_minutes} />
           <DeleteQuote quoteId={q.id} />
         </QuoteView>
       ) : (
@@ -61,7 +64,7 @@ async function QuoteDetail({ id }: { id: string }) {
           <dl className="grid grid-cols-2 py-7">
             <div>
               <dt className="eyebrow">זמן משוער</dt>
-              <dd className="mt-2 font-heading text-3xl">{formatMinutes(q.estimated_minutes!)}</dd>
+              <dd className="mt-2 font-heading text-3xl">{formatMinutes(estimated)}</dd>
             </div>
             <div className="border-s border-border">
               <dt className="eyebrow">מחיר מומלץ</dt>
@@ -70,7 +73,7 @@ async function QuoteDetail({ id }: { id: string }) {
           </dl>
           <hr className="rule-gold" />
         </div>
-        <ActualTime quoteId={q.id} estimated={q.estimated_minutes!} initial={q.actual_minutes} />
+        <ActualTime quoteId={q.id} estimated={estimated} initial={q.actual_minutes} />
         <DeleteQuote quoteId={q.id} />
         </>
       )}

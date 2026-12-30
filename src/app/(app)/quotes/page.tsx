@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { formatDate, SIGNED_URL_SECONDS } from "@/lib/history";
 import { treatmentName } from "@/lib/items";
-import { averageDeviation, deviationSummary, formatMinutes, formatPrice } from "@/lib/pricing";
+import { averageDeviation, deviationSummary, formatMinutes, formatPrice, roundUpTo5 } from "@/lib/pricing";
 import { createClient, getUserId } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "ההצעות שלי" };
@@ -49,7 +49,8 @@ async function QuoteList() {
     : { data: [] };
   const urlByPath = new Map((signed ?? []).filter((s) => s.signedUrl).map((s) => [s.path, s.signedUrl]));
 
-  const avg = averageDeviation(quotes as { estimated_minutes: number; actual_minutes: number | null }[]);
+  // Compared with the rounded estimate she gave the client (also for quotes saved before rounding).
+  const avg = averageDeviation(quotes.map((q) => ({ estimated_minutes: roundUpTo5(q.estimated_minutes!), actual_minutes: q.actual_minutes })));
 
   return (
     <>
@@ -81,7 +82,7 @@ async function QuoteList() {
                 </div>
                 <div className="shrink-0 text-end">
                   <p className="font-heading text-xl tabular-nums">{formatPrice(Number(q.price))}</p>
-                  <p className="text-sm text-muted-foreground">{formatMinutes(q.estimated_minutes!)}</p>
+                  <p className="text-sm text-muted-foreground">{formatMinutes(roundUpTo5(q.estimated_minutes!))}</p>
                 </div>
               </Link>
             </li>

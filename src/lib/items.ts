@@ -5,6 +5,8 @@ export const TREATMENTS = {
   gel_polish: "לק ג'ל",
   gel_fill: "מילוי",
   build: "בנייה",
+  biab: "חיזוק (BIAB / רבר בייס)",
+  gel_pedicure: "פדיקור ג'ל",
 } as const;
 export type Treatment = keyof typeof TREATMENTS;
 
@@ -48,6 +50,8 @@ export const DETECTABLE: Record<string, { perNail: boolean; describe: string }> 
   stone: { perNail: true, describe: "Small decorations glued on the nail: rhinestones, crystals, gems, pearls, small studs or beads. Count the NAILS that have them." },
   charms_3d: { perNail: true, describe: "Large 3D elements only: a sculpted 3D shape (e.g. a raised acrylic or gel flower) or a big glued charm. Small stones or pearls are NOT charms. Count the NAILS that have them." },
   nail_repair: { perNail: true, describe: "" }, // manual only
+  encapsulation: { perNail: true, describe: "" }, // manual only (migration 0009)
+  foreign_removal: { perNail: false, describe: "" }, // manual only: removing another salon's work
 };
 
 /** Keys the model is allowed to return (items with an empty describe can only be added by hand). */
@@ -71,9 +75,30 @@ export function treatmentKey(t: Treatment, length: BuildLength | null): string |
 
 /** Groups on the price list page, in display order. A key not listed falls under the last group. */
 export const PRICE_GROUPS: { title: string; keys: string[] }[] = [
-  { title: "טיפולי בסיס", keys: ["gel_polish", "gel_fill", "build_short", "build_medium", "build_long", "build_extra_long", "removal", "cuticle_care"] },
+  { title: "טיפולי בסיס", keys: ["gel_polish", "gel_fill", "build_short", "build_medium", "build_long", "build_extra_long", "biab", "gel_pedicure", "removal"] },
   { title: "טכניקות", keys: ["french", "chrome", "ombre", "cat_eye", "glitter", "matte_top", "marble", "negative_space", "aura", "stamping"] },
   { title: "ציורים", keys: ["nail_art_simple", "nail_art_medium", "nail_art_complex"] },
-  { title: "עיטורים", keys: ["stone", "charms_3d", "foil", "stickers"] },
-  { title: "תוספות", keys: ["shape_change", "nail_repair"] },
+  { title: "עיטורים", keys: ["stone", "charms_3d", "encapsulation", "foil", "stickers"] },
+  { title: "תוספות", keys: ["shape_change", "foreign_removal", "nail_repair"] },
 ];
+
+/** Every base treatment (the one she picks for a quote) includes this; shown under each in the price list. */
+export const BASE_INCLUDES = "כולל הסרה של לק קיים, הכנה ושיוף צורה";
+
+/** Base treatment keys: the treatments above, with build split by length. */
+export const BASE_KEYS: readonly string[] = ["gel_polish", "gel_fill", ...Object.keys(BUILD_LENGTHS), "biab", "gel_pedicure"];
+
+/** Part of every base treatment: not shown in the price list, never "missing", never added to a quote. Rows stay in the database. */
+export const INCLUDED_IN_BASE: readonly string[] = ["cuticle_care"];
+
+/** A standalone service ("הסרה בלבד"): in the price list, but optional (never "missing") and never added to a set quote. */
+export const STANDALONE: readonly string[] = ["removal"];
+
+/** Per-nail components that "להשלים ל-10" scales up when the photo shows fewer than 10 nails. Repairs are not scaled. */
+export const FILL_TO_FULL_SET: readonly string[] = ["stone", "charms_3d", "encapsulation"];
+export const FULL_SET_NAILS = 10;
+
+/** Count for a full set of 10 from what the photo showed: proportional, rounded, at least 1 and at most 10. */
+export function fillToFullSet(count: number, nailsSeen: number): number {
+  return Math.min(FULL_SET_NAILS, Math.max(1, Math.round((count * FULL_SET_NAILS) / nailsSeen)));
+}

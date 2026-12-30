@@ -3,14 +3,28 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { ART_LEVELS, BUILD_LENGTHS, DETECTABLE, TREATMENTS, treatmentKey, type BuildLength, type Treatment } from "@/lib/items";
+import {
+  ART_LEVELS,
+  BUILD_LENGTHS,
+  DETECTABLE,
+  FILL_TO_FULL_SET,
+  FULL_SET_NAILS,
+  INCLUDED_IN_BASE,
+  STANDALONE,
+  TREATMENTS,
+  fillToFullSet,
+  treatmentKey,
+  type BuildLength,
+  type Treatment,
+} from "@/lib/items";
 import { createClient } from "@/lib/supabase/client";
 import { QuoteResult } from "./quote-result";
 import { detect, openManual, saveConfirmation, type DetectResult, type PriceOutcome } from "../actions";
 
 export type Option = { key: string; name: string; perNail: boolean; notOffered: boolean };
 
-type Row = { item_key: string; count: number; checked: boolean; lowConfidence: boolean };
+/** photoCount: the per-nail count the AI saw, kept so "כמו בתמונה" / "להשלים ל-10" can switch back and forth. */
+type Row = { item_key: string; count: number; checked: boolean; lowConfidence: boolean; photoCount?: number };
 type Step = "upload" | "working" | "failed" | "confirm" | "result";
 
 const WAIT_MESSAGES = [
@@ -103,6 +117,9 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
   const [path, setPath] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [outcome, setOutcome] = useState<PriceOutcome | null>(null);
+  // Nails the AI described; under 10 she can scale per-nail components to a full set (default) or keep the photo.
+  const [nailsSeen, setNailsSeen] = useState<number | null>(null);
+  const [fullSet, setFullSet] = useState(true);
 
   const base = treatment ? treatmentKey(treatment, length) : null;
 
@@ -122,10 +139,22 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
       return;
     }
     setQuoteId(result.quoteId);
+    const seen = result.nailsSeen != null && result.nailsSeen < FULL_SET_NAILS ? result.nailsSeen : null;
+    setNailsSeen(seen);
+    setFullSet(true);
     setRows(
       result.items
         .filter((i) => offered(i.item_key))
-        .map((i) => ({ item_key: i.item_key, count: i.count, checked: true, lowConfidence: i.confidence === "low" })),
+        .map((i) => {
+          const fill = seen != null && FILL_TO_FULL_SET.includes(i.item_key);
+          return {
+            item_key: i.item_key,
+            count: fill ? fillToFullSet(i.count, seen) : i.count,
+            checked: true,
+            lowConfidence: i.confidence === "low",
+            photoCount: fill ? i.count : undefined,
+          };
+        }),
     );
     setStep("confirm");
   }
@@ -183,6 +212,8 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
     setRows([]);
     setPath(null);
     setOutcome(null);
+    setNailsSeen(null);
+    setFullSet(true);
   }
 
   function addRow() {
@@ -208,8 +239,21 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
 
   const hasArt = rows.some((r) => isArt(r.item_key));
   const addable = Object.keys(DETECTABLE).filter(
-    (k) => offered(k) && !rows.some((r) => r.item_key === k) && !(hasArt && isArt(k)),
+    (k) =>
+      offered(k) &&
+      !STANDALONE.includes(k) &&
+      !INCLUDED_IN_BASE.includes(k) &&
+      !rows.some((r) => r.item_key === k) &&
+      !(hasArt && isArt(k)),
   );
+  // The full-set choice only shows when it changes something: fewer than 10 nails and a scalable component.
+  const canFill = nailsSeen != null && rows.some((r) => r.photoCount != null);
+  function chooseFullSet(full: boolean) {
+    setFullSet(full);
+    setRows((all) =>
+      all.map((r) => (r.photoCount == null ? r : { ...r, count: full ? fillToFullSet(r.photoCount, nailsSeen!) : r.photoCount })),
+    );
+  }
   const artLevels = ART_LEVELS.filter(offered);
   const treatmentText = treatment
     ? treatment === "build" && length
@@ -328,6 +372,24 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
           </ul>
         )}
 
+        {canFill && (
+          <div role="radiogroup" aria-labelledby="full_set_q" className="space-y-3 text-center">
+            <p id="full_set_q" className="text-sm">
+              {nailsSeen === 1 ? "בתמונה נראתה ציפורן אחת" : `בתמונה נראו ${nailsSeen} ציפורניים`}. להשלים לסט מלא של {FULL_SET_NAILS}?
+            </p>
+            <div className="flex justify-center gap-6 text-sm">
+              <label className="choice">
+                <input type="radio" name="full_set" checked={fullSet} onChange={() => chooseFullSet(true)} className="sr-only" />
+                להשלים ל-{FULL_SET_NAILS}
+              </label>
+              <label className="choice">
+                <input type="radio" name="full_set" checked={!fullSet} onChange={() => chooseFullSet(false)} className="sr-only" />
+                כמו בתמונה
+              </label>
+            </div>
+          </div>
+        )}
+
         {addable.length > 0 && (
           <div className="flex items-end gap-4">
             <div className="flex-1 space-y-1">
@@ -396,7 +458,7 @@ export function NewQuote({ userId, options }: { userId: string; options: Option[
         {treatments.length === 0 && (
           <p className="text-sm text-muted-foreground">אין טיפולים פעילים במחירון.</p>
         )}
-        <div className="flex justify-center gap-8">
+        <div className="flex flex-wrap justify-center gap-x-8 gap-y-4">
           {treatments.map((t) => (
             <label key={t} className="choice text-lg">
               <input
