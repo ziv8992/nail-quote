@@ -18,7 +18,6 @@ async function HeroText() {
       <Link href="/login" className="link-gold mt-5 inline-block text-sm">
         {t("כניסה")}
       </Link>
-      <LanguageSwitch className="mt-5 justify-center" />
     </div>
   );
 }
@@ -33,6 +32,7 @@ export default function Home() {
         <div className="hero-top absolute inset-x-0 top-0 flex justify-center pt-6 pb-20">
           <Logo size="lg" />
         </div>
+        <LanguageSwitch className="absolute top-3 end-3" />
         <div className="hero-fade absolute inset-x-0 bottom-0 px-6 pt-40 pb-10 lg:pb-16">
           <HeroText />
         </div>

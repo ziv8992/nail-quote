@@ -48,7 +48,7 @@ const SLOW_AFTER_MS = 20_000;
  */
 function PortraitFrame({ preview, alt, children }: { preview?: string | null; alt?: string; children?: React.ReactNode }) {
   return (
-    <span className="relative mx-auto block aspect-[4/5] w-full max-w-[17.5rem] overflow-hidden bg-beige">
+    <span className="relative mx-auto block aspect-[4/5] w-full max-w-[15rem] overflow-hidden bg-beige md:max-w-[16rem]">
       {preview && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={preview} alt={alt ?? ""} className="absolute inset-0 size-full object-cover" />
@@ -73,7 +73,7 @@ function Detecting({ preview }: { preview: string | null }) {
     };
   }, []);
   return (
-    <div className="space-y-10" role="status" aria-live="polite">
+    <div className="space-y-6 md:space-y-8" role="status" aria-live="polite">
       <Steps current={1} />
       {preview && (
         <PortraitFrame preview={preview} alt={t("תמונת ההשראה בזיהוי")}>
@@ -313,7 +313,7 @@ function QuoteFlow({ userId, options }: { userId: string; options: Option[] }) {
 
   if (step === "failed") {
     return (
-      <div className="space-y-10 text-center">
+      <div className="space-y-6 text-center md:space-y-8">
         <Steps current={1} />
         {preview && <PortraitFrame preview={preview} alt={t("תמונת ההשראה")} />}
         <p role="alert" className="font-heading text-2xl">{error}</p>
@@ -331,141 +331,152 @@ function QuoteFlow({ userId, options }: { userId: string; options: Option[] }) {
 
   if (step === "confirm") {
     return (
-      <div className="space-y-10">
+      // Desktop: the photo on one side (sticky), the components on the other, so the screen fits without scrolling.
+      <div className="page-flow space-y-6 md:space-y-8">
         <Steps current={2} />
-        <div className="flex flex-col items-center text-center">
-          {preview && (
-            <span className="photo-frame photo-frame-sm size-28">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={preview} alt={t("תמונת ההשראה")} className="size-full object-cover" />
-            </span>
-          )}
-          <h1 className="mt-6 font-heading text-3xl">{t("זה מה שראינו")}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t("אפשר לתקן לפני שממשיכים")}</p>
-          <p className="eyebrow mt-4">{treatmentText}</p>
-        </div>
+        <div className="md:grid md:grid-cols-[16rem_minmax(0,1fr)] md:items-start md:gap-12">
+          <div className="flex flex-col items-center text-center md:sticky md:top-6">
+            {preview && (
+              <span className="photo-frame photo-frame-sm size-24 md:aspect-[4/5] md:size-auto md:w-full">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={preview} alt={t("תמונת ההשראה")} className="size-full object-cover" />
+              </span>
+            )}
+            <h1 className="mt-4 font-heading text-3xl">{t("זה מה שראינו")}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">{t("אפשר לתקן לפני שממשיכים")}</p>
+            <p className="eyebrow mt-3">{treatmentText}</p>
+          </div>
 
-        <hr className="rule-gold" />
-
-        {rows.length === 0 ? (
-          <p className="text-center text-sm text-muted-foreground">{t("לא זוהו רכיבים")}</p>
-        ) : (
-          <ul className="divide-y divide-border">
-            {rows.map((r, idx) => {
-              const opt = byKey.get(r.item_key)!;
-              const art = isArt(r.item_key);
-              return (
-                <li key={art ? "art" : r.item_key} className="flex flex-wrap items-center gap-x-4 gap-y-3 py-4">
-                  <input
-                    id={`row_${r.item_key}`}
-                    type="checkbox"
-                    checked={r.checked}
-                    onChange={(e) => setRows((all) => all.map((x, i) => (i === idx ? { ...x, checked: e.target.checked } : x)))}
-                    className="check"
-                  />
-                  <label htmlFor={`row_${r.item_key}`} className={`flex-1 ${r.checked ? "" : "text-muted-foreground line-through"}`}>
-                    {art ? t("ציור") : t(opt.name)}
-                    {r.lowConfidence && <span className="eyebrow ms-2">{t("כדאי לבדוק")}</span>}
-                  </label>
-                  {art && (
-                    <div role="radiogroup" aria-label={t("רמת הציור")} className="flex gap-5 text-sm">
-                      {artLevels.map((level) => (
-                        <label key={level} className="choice">
-                          <input
-                            type="radio"
-                            name="art_level"
-                            value={level}
-                            checked={r.item_key === level}
-                            disabled={!r.checked}
-                            onChange={() =>
-                              setRows((all) => all.map((x, i) => (i === idx ? { ...x, item_key: level, lowConfidence: false } : x)))
-                            }
-                            className="sr-only"
-                          />
-                          {t(ART_LABEL[level])}
-                        </label>
-                      ))}
-                    </div>
-                  )}
-                  {opt.perNail && (
-                    <div className="flex items-center gap-2">
-                      <Label htmlFor={`count_${r.item_key}`} className="text-xs text-muted-foreground">
-                        {t("ציפורניים")}
-                      </Label>
+          <div className="mt-6 space-y-6 md:mt-0">
+            {rows.length === 0 ? (
+              <p className="border-y border-gold py-4 text-center text-sm text-muted-foreground">{t("לא זוהו רכיבים")}</p>
+            ) : (
+              <ul className="divide-y divide-border border-y border-gold">
+                {rows.map((r, idx) => {
+                  const opt = byKey.get(r.item_key)!;
+                  const art = isArt(r.item_key);
+                  // What "להשלים ל-10" added to the count the photo showed, marked next to the count.
+                  const added = fullSet && r.photoCount != null ? r.count - r.photoCount : 0;
+                  return (
+                    <li key={art ? "art" : r.item_key} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
                       <input
-                        id={`count_${r.item_key}`}
-                        type="number"
-                        min={1}
-                        max={10}
-                        value={r.count}
-                        disabled={!r.checked}
-                        onChange={(e) => {
-                          const n = Math.min(10, Math.max(1, Math.round(Number(e.target.value) || 1)));
-                          setRows((all) => all.map((x, i) => (i === idx ? { ...x, count: n } : x)));
-                        }}
-                        className="w-12 border-0 border-b border-input bg-transparent py-1 text-center tabular-nums outline-none focus:border-primary"
+                        id={`row_${r.item_key}`}
+                        type="checkbox"
+                        checked={r.checked}
+                        onChange={(e) => setRows((all) => all.map((x, i) => (i === idx ? { ...x, checked: e.target.checked } : x)))}
+                        className="check"
                       />
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
+                      <label htmlFor={`row_${r.item_key}`} className={`min-w-0 flex-1 ${r.checked ? "" : "text-muted-foreground line-through"}`}>
+                        {art ? t("ציור") : t(opt.name)}
+                        {r.lowConfidence && <span className="eyebrow ms-2">{t("כדאי לבדוק")}</span>}
+                      </label>
+                      {art && (
+                        <div role="radiogroup" aria-label={t("רמת הציור")} className="flex gap-4 text-sm">
+                          {artLevels.map((level) => (
+                            <label key={level} className="choice">
+                              <input
+                                type="radio"
+                                name="art_level"
+                                value={level}
+                                checked={r.item_key === level}
+                                disabled={!r.checked}
+                                onChange={() =>
+                                  setRows((all) => all.map((x, i) => (i === idx ? { ...x, item_key: level, lowConfidence: false } : x)))
+                                }
+                                className="sr-only"
+                              />
+                              {t(ART_LABEL[level])}
+                            </label>
+                          ))}
+                        </div>
+                      )}
+                      {opt.perNail && (
+                        <div className="flex items-baseline gap-1.5">
+                          <input
+                            id={`count_${r.item_key}`}
+                            type="number"
+                            min={1}
+                            max={10}
+                            value={r.count}
+                            disabled={!r.checked}
+                            onChange={(e) => {
+                              const n = Math.min(10, Math.max(1, Math.round(Number(e.target.value) || 1)));
+                              setRows((all) => all.map((x, i) => (i === idx ? { ...x, count: n } : x)));
+                            }}
+                            className="w-10 border-0 border-b border-input bg-transparent py-0.5 text-center tabular-nums outline-none focus:border-primary"
+                          />
+                          <Label htmlFor={`count_${r.item_key}`} className="text-xs text-muted-foreground">
+                            {t("ציפורניים").toLowerCase()}
+                          </Label>
+                          {added > 0 && <bdi dir="ltr" className="text-xs text-gold-text tabular-nums">(+{added})</bdi>}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
 
-        {canFill && (
-          <div role="radiogroup" aria-labelledby="full_set_q" className="space-y-3 text-center">
-            <p id="full_set_q" className="text-sm">
-              {nailsSeen === 1
-                ? t("בתמונה נראתה ציפורן אחת. להשלים לסט מלא של {full}?", { full: FULL_SET_NAILS })
-                : t("בתמונה נראו {count} ציפורניים. להשלים לסט מלא של {full}?", { count: nailsSeen!, full: FULL_SET_NAILS })}
-            </p>
-            <div className="flex justify-center gap-6 text-sm">
-              <label className="choice">
-                <input type="radio" name="full_set" checked={fullSet} onChange={() => chooseFullSet(true)} className="sr-only" />
-                {t("להשלים ל-{full}", { full: FULL_SET_NAILS })}
-              </label>
-              <label className="choice">
-                <input type="radio" name="full_set" checked={!fullSet} onChange={() => chooseFullSet(false)} className="sr-only" />
-                {t("כמו בתמונה")}
-              </label>
-            </div>
-          </div>
-        )}
+            {canFill && (
+              <div role="radiogroup" aria-labelledby="full_set_q" className="space-y-2.5 text-center">
+                <p id="full_set_q" className="text-sm">
+                  {nailsSeen === 1
+                    ? t("בתמונה נראתה ציפורן אחת. להשלים לסט מלא של {full}?", { full: FULL_SET_NAILS })
+                    : t("בתמונה נראו {count} ציפורניים. להשלים לסט מלא של {full}?", { count: nailsSeen!, full: FULL_SET_NAILS })}
+                </p>
+                <div className="flex justify-center gap-6 text-sm">
+                  <label className="choice">
+                    <input type="radio" name="full_set" checked={fullSet} onChange={() => chooseFullSet(true)} className="sr-only" />
+                    {t("להשלים ל-{full}", { full: FULL_SET_NAILS })}
+                  </label>
+                  <label className="choice">
+                    <input type="radio" name="full_set" checked={!fullSet} onChange={() => chooseFullSet(false)} className="sr-only" />
+                    {t("כמו בתמונה")}
+                  </label>
+                </div>
+                {fullSet && (
+                  <p aria-live="polite" className="font-heading text-lg">
+                    {t("סט מלא: {full} ציפורניים", { full: FULL_SET_NAILS })}
+                  </p>
+                )}
+              </div>
+            )}
 
-        {addable.length > 0 && (
-          <div>
-          <div className="flex items-end gap-4">
-            <div className="flex-1 space-y-1">
-              <Label htmlFor="add_item" className="eyebrow">{t("הוספת רכיב")}</Label>
-              <select
-                id="add_item"
-                aria-describedby={addingDescription ? "add_item_desc" : undefined}
-                value={adding}
-                onChange={(e) => setAdding(e.target.value)}
-                className="w-full border-0 border-b border-input bg-transparent py-2 outline-none focus:border-primary"
-              >
-                <option value="">{t("בחירה…")}</option>
-                {addable.map((k) => (
-                  <option key={k} value={k}>{t(byKey.get(k)!.name)}</option>
-                ))}
-              </select>
-            </div>
-            <Button type="button" variant="outline" onClick={addRow} disabled={!adding}>
-              {t("הוספה")}
-            </Button>
-          </div>
-          {/* A native list can't show a second line per option: the chosen component's explanation shows here. */}
-          {addingDescription && <p id="add_item_desc" className="mt-1.5 text-xs text-muted-foreground">{addingDescription}</p>}
-          </div>
-        )}
+            {addable.length > 0 && (
+              <div>
+                <div className="flex items-end gap-4">
+                  <div className="flex-1 space-y-1">
+                    <Label htmlFor="add_item" className="eyebrow">{t("הוספת רכיב")}</Label>
+                    <select
+                      id="add_item"
+                      aria-describedby={addingDescription ? "add_item_desc" : undefined}
+                      value={adding}
+                      onChange={(e) => setAdding(e.target.value)}
+                      className="w-full border-0 border-b border-input bg-transparent py-1.5 outline-none focus:border-primary"
+                    >
+                      <option value="">{t("בחירה…")}</option>
+                      {addable.map((k) => (
+                        <option key={k} value={k}>{t(byKey.get(k)!.name)}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <Button type="button" variant="outline" onClick={addRow} disabled={!adding}>
+                    {t("הוספה")}
+                  </Button>
+                </div>
+                {/* A native list can't show a second line per option: the chosen component's explanation shows here. */}
+                {addingDescription && <p id="add_item_desc" className="mt-1.5 text-xs text-muted-foreground">{addingDescription}</p>}
+              </div>
+            )}
 
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <StickyAction>
-          <Button className="h-12 w-full" onClick={save} disabled={saving}>
-            {saving ? t("שומרת…") : t("אישור ושמירה")}
-          </Button>
-        </StickyAction>
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            <StickyAction>
+              <Button className="h-12 w-full" onClick={save} disabled={saving}>
+                {saving ? t("שומרת…") : t("אישור ושמירה")}
+              </Button>
+            </StickyAction>
+          </div>
+        </div>
       </div>
     );
   }
@@ -484,11 +495,13 @@ function QuoteFlow({ userId, options }: { userId: string; options: Option[] }) {
   }
 
   return (
-    <div className="space-y-10">
+    // Desktop: the photo frame on one side (sticky), the base and the button on the other.
+    <div className="page-flow space-y-6 md:space-y-8">
       <h1 className="sr-only">{t("הצעה חדשה")}</h1>
       <Steps current={1} />
 
-      <section aria-label={t("התמונה מהלקוחה")} className="flex flex-col items-center gap-4">
+      <div className="space-y-6 md:grid md:grid-cols-[16rem_minmax(0,1fr)] md:items-center md:gap-12 md:space-y-0">
+      <section aria-label={t("התמונה מהלקוחה")} className="flex flex-col items-center gap-3 md:sticky md:top-6">
         {preview ? (
           <>
             <PortraitFrame preview={preview} alt={t("התמונה שנבחרה")} />
@@ -509,10 +522,11 @@ function QuoteFlow({ userId, options }: { userId: string; options: Option[] }) {
         )}
       </section>
 
-      <hr className="rule-gold" />
+      <div className="space-y-6">
+      <hr className="rule-gold md:hidden" />
 
-      <fieldset className="space-y-5 text-center">
-        <legend className="eyebrow mx-auto mb-5">{t("הבסיס")}</legend>
+      <fieldset className="space-y-4 text-center">
+        <legend className="eyebrow mx-auto mb-4">{t("הבסיס")}</legend>
         <div className="flex flex-wrap justify-center gap-x-8 gap-y-4">
           {treatments.map((tr) => (
             <label key={tr} className="choice text-lg">
@@ -546,6 +560,8 @@ function QuoteFlow({ userId, options }: { userId: string; options: Option[] }) {
           {t("ניתוח העיצוב")}
         </Button>
       </StickyAction>
+      </div>
+      </div>
     </div>
   );
 }

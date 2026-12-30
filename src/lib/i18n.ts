@@ -131,6 +131,7 @@ const EN: Record<string, string> = {
   "בתמונה נראו {count} ציפורניים. להשלים לסט מלא של {full}?": "The photo shows {count} nails. Complete it to a full set of {full}?",
   "להשלים ל-{full}": "Complete to {full}",
   "כמו בתמונה": "As in the photo",
+  "סט מלא: {full} ציפורניים": "Full set: {full} nails",
   "הוספת רכיב": "Add an item",
   "בחירה…": "Choose…",
   "הוספה": "Add",

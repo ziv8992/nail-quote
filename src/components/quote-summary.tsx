@@ -23,7 +23,7 @@ export function QuoteSummary({ quote }: { quote: Priced }) {
   return (
     <div>
       <hr className="rule-gold" />
-      <dl className="grid grid-cols-2 py-6 text-center">
+      <dl className="grid grid-cols-2 py-4 text-center md:py-5">
         <div className="px-2">
           <dt className="eyebrow">{t("זמן משוער")}</dt>
           <dd className="mt-2 font-heading text-[2rem] leading-tight text-balance sm:text-[2.75rem]">{keepUnit(formatMinutes(quote.totalMinutes, locale))}</dd>
@@ -34,7 +34,7 @@ export function QuoteSummary({ quote }: { quote: Priced }) {
         </div>
       </dl>
       <hr className="rule-gold" />
-      <ul className="space-y-3 pt-6">
+      <ul className="space-y-2.5 pt-4">
         {quote.lines.map((l) => (
           <li key={l.name}>
             <div className="flex items-baseline gap-3">

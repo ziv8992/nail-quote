@@ -175,7 +175,8 @@
 .photo-frame-sm { --frame-inset: 4px; }
 
 /* The result photo melts into the white page. */
-.photo-melt { mask-image: linear-gradient(to bottom, #000 50%, transparent 100%); }
+/* The photo melts into the page on narrow screens only; on desktop it stands in its own column. */
+@media (width < 48rem) { .photo-melt { mask-image: linear-gradient(to bottom, #000 50%, transparent 100%); } }
 
 /* Menu rows: name, a dotted leader, price. */
 .leader { flex: 1; min-width: 1.5rem; border-bottom: 1px dotted var(--gold); transform: translateY(-0.3em); opacity: 0.8; }

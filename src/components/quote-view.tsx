@@ -83,21 +83,22 @@ export function QuoteView({
   );
 
   return (
-    // One centered column: photo, the receipt, then the message and its actions.
-    <div className="space-y-10">
-      <div>
+    // Phones: one column (photo, receipt, message). Desktop: the photo and title on one side (sticky), the receipt
+    // and the message on the other.
+    <div className="page-flow md:grid md:grid-cols-[16rem_minmax(0,1fr)] md:items-start md:gap-12">
+      <div className="md:sticky md:top-6">
         {imageUrl && (
-          <div className="photo-frame photo-melt -mx-5 mb-2 aspect-[16/10] sm:mx-0">
+          <div className="photo-frame photo-melt -mx-5 mb-2 aspect-[16/10] sm:mx-0 md:mb-4 md:aspect-[4/5]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={imageUrl} alt={t("תמונת ההשראה")} className="size-full object-cover" />
           </div>
         )}
         <h1 className="text-center font-heading text-3xl">{title ?? t("ההצעה שלך")}</h1>
         {subtitle && <p className="mt-1 text-center text-sm text-muted-foreground">{subtitle}</p>}
-        <div className="mt-6">
-          <QuoteSummary quote={quote} />
-        </div>
       </div>
+
+      <div className="mt-5 space-y-8 md:mt-0">
+      <QuoteSummary quote={quote} />
 
       <section className="space-y-3">
         <Label htmlFor="client_message" className="eyebrow">{t("הודעה ללקוחה")}</Label>
@@ -105,7 +106,7 @@ export function QuoteView({
           id="client_message"
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          rows={6}
+          rows={5}
           className="w-full border border-border bg-beige p-4 leading-relaxed outline-none focus:border-gold"
         />
         {pinAction ? <StickyAction room={false}>{send}</StickyAction> : send}
@@ -120,6 +121,7 @@ export function QuoteView({
         <span aria-live="polite" className="sr-only">{copied ? t("ההודעה הועתקה") : ""}</span>
       </section>
       {children}
+      </div>
     </div>
   );
 }

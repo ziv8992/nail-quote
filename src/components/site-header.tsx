@@ -13,7 +13,8 @@ export async function SiteHeader() {
   return (
     <header className="border-b border-border">
       {/* Logo centered on every page, menu centered under it. */}
-      <div className="max-w-5xl mx-auto px-5 pt-3 pb-3 flex flex-col items-center gap-2.5">
+      <div className="relative max-w-5xl mx-auto px-5 pt-3 pb-3 flex flex-col items-center gap-2.5">
+        <LanguageSwitch className="absolute top-2 end-3" />
         <Link href="/" aria-label={t("SETTER, דף הבית")}>
           <Logo />
         </Link>
@@ -34,7 +35,6 @@ export async function SiteHeader() {
             </>
           )}
         </nav>
-        <LanguageSwitch />
       </div>
     </header>
   );

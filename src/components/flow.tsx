@@ -13,7 +13,7 @@ export function Steps({ current }: { current: 1 | 2 | 3 }) {
   const t = useT();
   return (
     <div>
-      <ol className="flex justify-center gap-x-6 pb-4 font-heading text-base sm:gap-x-10 sm:text-lg">
+      <ol className="flex justify-center gap-x-6 pb-3 font-heading text-base sm:gap-x-10 sm:text-lg">
         {STEPS.map((s, i) => {
           const here = i + 1 === current;
           return (
