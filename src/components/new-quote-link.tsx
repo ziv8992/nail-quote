@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useT } from "@/components/locale-provider";
 
 /** Fired by the menu's "הצעה חדשה" link; the new quote page starts over when it hears it. */
 export const NEW_QUOTE_EVENT = "setter:new-quote";
@@ -10,9 +11,10 @@ export const NEW_QUOTE_EVENT = "setter:new-quote";
  * kept alive and keeps its step), so the click also tells the page to start a clean quote.
  */
 export function NewQuoteLink({ className }: { className?: string }) {
+  const t = useT();
   return (
     <Link href="/quotes/new" className={className} onClick={() => window.dispatchEvent(new Event(NEW_QUOTE_EVENT))}>
-      הצעה חדשה
+      {t("הצעה חדשה")}
     </Link>
   );
 }

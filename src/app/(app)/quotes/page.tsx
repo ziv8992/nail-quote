@@ -2,18 +2,24 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { formatDate, SIGNED_URL_SECONDS } from "@/lib/history";
+import { SIGNED_URL_SECONDS } from "@/lib/history";
+import { formatDate } from "@/lib/i18n";
+import { getT } from "@/lib/locale";
 import { treatmentName } from "@/lib/items";
 import { averageDeviation, deviationSummary, formatMinutes, formatPrice, roundUpTo5 } from "@/lib/pricing";
 import { createClient, getUserId } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "ההצעות שלי" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("ההצעות שלי") };
+}
 
-export default function QuotesPage() {
+export default async function QuotesPage() {
+  const { t } = await getT();
   return (
     <div>
-      <h1 className="text-center font-heading text-4xl">ההצעות שלי</h1>
-      <Suspense fallback={<p className="mt-6 text-center text-muted-foreground">טוען…</p>}>
+      <h1 className="text-center font-heading text-4xl">{t("ההצעות שלי")}</h1>
+      <Suspense fallback={<p className="mt-6 text-center text-muted-foreground">{t("טוען…")}</p>}>
         <QuoteList />
       </Suspense>
     </div>
@@ -23,6 +29,7 @@ export default function QuotesPage() {
 async function QuoteList() {
   const userId = await getUserId();
   if (!userId) redirect("/login");
+  const { locale, t } = await getT();
 
   const supabase = await createClient();
   // Only quotes she confirmed and that were calculated.
@@ -32,13 +39,13 @@ async function QuoteList() {
     .not("estimated_minutes", "is", null)
     .not("price", "is", null)
     .order("created_at", { ascending: false });
-  if (error) return <p role="alert" className="mt-6 text-destructive">ההצעות לא נטענו. נסי לרענן.</p>;
+  if (error) return <p role="alert" className="mt-6 text-destructive">{t("ההצעות לא נטענו. נסי לרענן.")}</p>;
 
   if (!quotes.length) {
     return (
       <div className="mt-8 space-y-4 text-center">
-        <p className="text-muted-foreground">עוד אין הצעות</p>
-        <Link href="/quotes/new" className="link-gold">הצעה חדשה</Link>
+        <p className="text-muted-foreground">{t("עוד אין הצעות")}</p>
+        <Link href="/quotes/new" className="link-gold">{t("הצעה חדשה")}</Link>
       </div>
     );
   }
@@ -57,16 +64,16 @@ async function QuoteList() {
       {avg !== null ? (
         <div className="mt-8">
           <hr className="rule-gold" />
-          <p className="py-5 text-center font-heading text-xl">{deviationSummary(avg)}</p>
+          <p className="py-5 text-center font-heading text-xl">{deviationSummary(avg, locale)}</p>
           <hr className="rule-gold" />
         </div>
       ) : (
-        <p className="mt-2 text-center text-muted-foreground">כל מה ששלחת ללקוחות</p>
+        <p className="mt-2 text-center text-muted-foreground">{t("כל מה ששלחת ללקוחות")}</p>
       )}
       <ul className="mt-10 divide-y divide-border">
         {quotes.map((q) => {
           const url = q.image_path ? urlByPath.get(q.image_path) : undefined;
-          const treatment = treatmentName((q.corrected as { treatment?: string } | null)?.treatment);
+          const treatment = t(treatmentName((q.corrected as { treatment?: string } | null)?.treatment));
           return (
             <li key={q.id}>
               <Link href={`/quotes/${q.id}`} className="flex items-center gap-4 py-5 transition-colors hover:bg-beige focus-visible:bg-beige">
@@ -78,11 +85,11 @@ async function QuoteList() {
                 )}
                 <div className="min-w-0 flex-1">
                   <p>{treatment}</p>
-                  <p className="text-sm text-muted-foreground">{formatDate(q.created_at)}</p>
+                  <p className="text-sm text-muted-foreground">{formatDate(q.created_at, locale)}</p>
                 </div>
                 <div className="shrink-0 text-end">
-                  <p className="font-heading text-xl tabular-nums">{formatPrice(Number(q.price))}</p>
-                  <p className="text-sm text-muted-foreground">{formatMinutes(roundUpTo5(q.estimated_minutes!))}</p>
+                  <p className="font-heading text-xl tabular-nums">{formatPrice(Number(q.price), locale)}</p>
+                  <p className="text-sm text-muted-foreground">{formatMinutes(roundUpTo5(q.estimated_minutes!), locale)}</p>
                 </div>
               </Link>
             </li>

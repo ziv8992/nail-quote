@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { BASE_INCLUDES, BASE_KEYS, DESCRIPTIONS, PRICE_GROUPS } from "@/lib/items";
+import { useLocale, useT } from "@/components/locale-provider";
+import { baseIncludes, describe } from "@/lib/i18n";
+import { BASE_KEYS, PRICE_GROUPS } from "@/lib/items";
 import { formatMinutes, formatPrice, isMissing, type Unit } from "@/lib/pricing";
 import { savePriceList } from "./actions";
 
@@ -57,6 +59,7 @@ function MissingDot({ id, label }: { id: string; label: string }) {
  * signup) would otherwise come back when she returns. New rows from the server reset the view and the form.
  */
 export function PriceList({ rows, welcome, title, subtitle }: { rows: Row[]; welcome: boolean; title: string; subtitle: string }) {
+  const t = useT();
   const [editing, setEditing] = useState(welcome);
   const [saved, setSaved] = useState(false);
   const [seen, setSeen] = useState({ rows, welcome, version: 0 });
@@ -73,7 +76,7 @@ export function PriceList({ rows, welcome, title, subtitle }: { rows: Row[]; wel
         <p className="mt-2 text-muted-foreground">{subtitle}</p>
         {!editing && (
           <Button variant="outline" className="mt-4 text-sm" onClick={() => { setSaved(false); setEditing(true); }}>
-            עריכה
+            {t("עריכה")}
           </Button>
         )}
       </div>
@@ -93,37 +96,39 @@ export function PriceList({ rows, welcome, title, subtitle }: { rows: Row[]; wel
 }
 
 function MenuView({ rows, saved }: { rows: Row[]; saved: boolean }) {
+  const locale = useLocale();
+  const t = useT();
   const groups = groupRows(rows.filter((r) => !r.not_offered));
-  const none = <span className="text-muted-foreground/60" aria-label="חסר">—</span>;
+  const none = <span className="text-muted-foreground/60" aria-label={t("חסר")}>—</span>;
   return (
     // Desktop: the groups flow in two columns, so the whole menu fits on one screen.
     <div className="page-wide mt-5 space-y-8 md:columns-2 md:gap-12 xl:columns-3 md:space-y-0 [&>section]:break-inside-avoid md:[&>section]:mb-5">
-      <p aria-live="polite" className="sr-only">{saved ? "נשמר" : ""}</p>
+      <p aria-live="polite" className="sr-only">{saved ? t("נשמר") : ""}</p>
       {groups.map((group) => (
         <section key={group.title}>
-          <h2 className="eyebrow mb-4 text-center">{group.title}</h2>
+          <h2 className="eyebrow mb-4 text-center">{t(group.title)}</h2>
           <ul className="space-y-3">
             {group.rows.map((r) => (
               <li key={r.id}>
                 <div className="flex items-baseline gap-3">
                   <span>
-                    {r.name_he}
+                    {t(r.name_he)}
                     <span className="ms-2 text-xs text-muted-foreground">
                   {r.minutes != null ? (
-                    formatMinutes(r.minutes)
+                    formatMinutes(r.minutes, locale)
                   ) : r.minutes_unknown && r.average_minutes != null ? (
-                    <span>כ-{formatMinutes(r.average_minutes)} · ממוצע</span>
+                    <span>{t("כ-{time} · ממוצע", { time: formatMinutes(r.average_minutes, locale) })}</span>
                   ) : (
                     none
                   )}
-                  {r.unit === "per_nail" && " · לציפורן"}
+                  {r.unit === "per_nail" && ` · ${t("לציפורן")}`}
                     </span>
                   </span>
                   <span aria-hidden className="leader" />
-                  <span className="shrink-0 font-heading text-lg tabular-nums">{r.price != null ? formatPrice(r.price) : none}</span>
+                  <span className="shrink-0 font-heading text-lg tabular-nums">{r.price != null ? formatPrice(r.price, locale) : none}</span>
                 </div>
-                {DESCRIPTIONS[r.item_key] && <p className="mt-0.5 text-xs text-muted-foreground">{DESCRIPTIONS[r.item_key]}</p>}
-                {BASE_KEYS.includes(r.item_key) && <p className="mt-0.5 text-xs text-muted-foreground">{BASE_INCLUDES}</p>}
+                {describe(locale, r.item_key) && <p className="mt-0.5 text-xs text-muted-foreground">{describe(locale, r.item_key)}</p>}
+                {BASE_KEYS.includes(r.item_key) && <p className="mt-0.5 text-xs text-muted-foreground">{baseIncludes(locale)}</p>}
               </li>
             ))}
           </ul>
@@ -145,6 +150,8 @@ function PriceListForm({
   onCancel: () => void;
 }) {
   const router = useRouter();
+  const locale = useLocale();
+  const t = useT();
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   // Controlled, so "missing" marks update while typing and survive the post-save form reset.
@@ -188,7 +195,7 @@ function PriceListForm({
         startTransition(async () => {
           // On the welcome visit the action redirects to a new quote.
           const result = await savePriceList(undefined, data);
-          if (result?.error) return setError(result.error);
+          if (result?.error) return setError(t(result.error));
           // Read the list back from the database. Inside the same transition, the form stays on "שומרת…"
           // and the menu appears only with the fresh rows, never with the drafts or an old copy.
           router.refresh();
@@ -200,7 +207,7 @@ function PriceListForm({
       {welcome && <input type="hidden" name="then" value="new-quote" />}
       {anyMissing && (
         <p role="status" className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <span aria-hidden className="size-1.5 rounded-full bg-warning" /> חסר זמן או מחיר
+          <span aria-hidden className="size-1.5 rounded-full bg-warning" /> {t("חסר זמן או מחיר")}
         </p>
       )}
 
@@ -213,17 +220,17 @@ function PriceListForm({
         </colgroup>
         <thead>
           <tr className="text-xs text-muted-foreground">
-            <th scope="col" className="pb-2 text-start font-normal">רכיב</th>
-            <th scope="col" className="pb-2 ps-3 text-start font-normal">דקות</th>
-            <th scope="col" className="pb-2 ps-3 text-start font-normal">מחיר (₪)</th>
-            <th scope="col" className="pb-2 font-normal"><span className="sr-only">לא עושה</span></th>
+            <th scope="col" className="pb-2 text-start font-normal">{t("רכיב")}</th>
+            <th scope="col" className="pb-2 ps-3 text-start font-normal">{t("דקות")}</th>
+            <th scope="col" className="pb-2 ps-3 text-start font-normal">{t("מחיר (₪)")}</th>
+            <th scope="col" className="pb-2 font-normal"><span className="sr-only">{t("לא עושה")}</span></th>
           </tr>
         </thead>
         {groupRows(rows).map((group) => (
           <tbody key={group.title}>
             <tr>
               <th scope="colgroup" colSpan={4} className="eyebrow pt-8 pb-1 text-start">
-                {group.title}
+                {t(group.title)}
               </th>
             </tr>
             {group.rows.map((r) => {
@@ -234,7 +241,10 @@ function PriceListForm({
               const unknown = canNotKnow && d.minutes_unknown;
               // Explanation and "כולל…": in the name column on wider screens; on phones, where that column is
               // narrow, a full-width line under the row (below the time and price fields).
-              const notes = [DESCRIPTIONS[r.item_key], BASE_KEYS.includes(r.item_key) ? BASE_INCLUDES : undefined].filter(Boolean);
+              const description = describe(locale, r.item_key);
+              const includes = BASE_KEYS.includes(r.item_key) ? baseIncludes(locale) : undefined;
+              const notes = [description, includes].filter(Boolean);
+              const name = t(r.name_he);
               const line = "border-b border-border/70";
               return (
                 <Fragment key={r.id}>
@@ -243,10 +253,10 @@ function PriceListForm({
                     <input type="hidden" name="id" value={r.id} />
                     {d.not_offered && <input type="hidden" name={`not_offered_${r.id}`} value="on" />}
                     {unknown && <input type="hidden" name={`minutes_unknown_${r.id}`} value="on" />}
-                    <span id={`name_${r.id}`}>{r.name_he}</span>
-                    {DESCRIPTIONS[r.item_key] && <span className="hidden text-xs text-muted-foreground sm:block">{DESCRIPTIONS[r.item_key]}</span>}
-                    {r.unit === "per_nail" && <span className="block text-xs text-muted-foreground">לציפורן</span>}
-                    {BASE_KEYS.includes(r.item_key) && <span className="hidden text-xs text-muted-foreground sm:block">{BASE_INCLUDES}</span>}
+                    <span id={`name_${r.id}`}>{name}</span>
+                    {description && <span className="hidden text-xs text-muted-foreground sm:block">{description}</span>}
+                    {r.unit === "per_nail" && <span className="block text-xs text-muted-foreground">{t("לציפורן")}</span>}
+                    {includes && <span className="hidden text-xs text-muted-foreground sm:block">{includes}</span>}
                   </td>
                   <td className={`py-4 ps-3 align-middle ${dim}`}>
                     <div className="flex items-center gap-1.5">
@@ -259,23 +269,23 @@ function PriceListForm({
                         value={unknown ? "" : d.minutes}
                         disabled={unknown}
                         onChange={(e) => update(r.id, { minutes: e.target.value })}
-                        aria-label={`דקות: ${r.name_he}`}
+                        aria-label={t("דקות: {name}", { name })}
                         aria-describedby={missing.time ? `missing_time_${r.id}` : unknown ? `unknown_hint_${r.id}` : undefined}
                         className={fieldClass}
                       />
-                      {missing.time && <MissingDot id={`missing_time_${r.id}`} label="חסר זמן" />}
+                      {missing.time && <MissingDot id={`missing_time_${r.id}`} label={t("חסר זמן")} />}
                     </div>
                     {canNotKnow && (
                       <button
                         type="button"
                         aria-pressed={unknown}
-                        aria-label={`לא יודעת את הזמן: ${r.name_he}`}
+                        aria-label={t("לא יודעת את הזמן: {name}", { name })}
                         onClick={() => update(r.id, { minutes_unknown: !d.minutes_unknown, minutes: "" })}
                         className={`mt-1.5 rounded text-xs underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring ${
                           unknown ? "font-medium text-foreground underline" : "text-muted-foreground"
                         }`}
                       >
-                        לא יודעת
+                        {t("לא יודעת")}
                       </button>
                     )}
                   </td>
@@ -289,24 +299,24 @@ function PriceListForm({
                         step="any"
                         value={d.price}
                         onChange={(e) => update(r.id, { price: e.target.value })}
-                        aria-label={`מחיר: ${r.name_he}`}
+                        aria-label={t("מחיר: {name}", { name })}
                         aria-describedby={missing.price ? `missing_price_${r.id}` : undefined}
                         className={fieldClass}
                       />
-                      {missing.price && <MissingDot id={`missing_price_${r.id}`} label="חסר מחיר" />}
+                      {missing.price && <MissingDot id={`missing_price_${r.id}`} label={t("חסר מחיר")} />}
                     </div>
                   </td>
                   <td className="py-4 ps-2 text-end align-middle">
                     <button
                       type="button"
                       aria-pressed={d.not_offered}
-                      aria-label={`לא עושה: ${r.name_he}`}
+                      aria-label={t("לא עושה: {name}", { name })}
                       onClick={() => update(r.id, { not_offered: !d.not_offered })}
                       className={`rounded text-xs underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring ${
                         d.not_offered ? "font-medium text-foreground underline" : "text-muted-foreground"
                       }`}
                     >
-                      לא עושה
+                      {t("לא עושה")}
                     </button>
                   </td>
                 </tr>
@@ -320,7 +330,7 @@ function PriceListForm({
                 {unknown && (
                   <tr className="border-b border-border/70">
                     <td colSpan={4} id={`unknown_hint_${r.id}`} className={`pb-3 text-xs text-muted-foreground ${dim}`}>
-                      נשלים לפי זמן ממוצע ממחירוני סלונים
+                      {t("נשלים לפי זמן ממוצע ממחירוני סלונים")}
                     </td>
                   </tr>
                 )}
@@ -335,15 +345,15 @@ function PriceListForm({
       <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background/95 backdrop-blur sm:sticky sm:-mx-5">
         <div className="mx-auto flex max-w-2xl items-center gap-6 px-5 py-3">
           <Button type="submit" className="h-12 px-10" disabled={pending}>
-            {pending ? "שומרת…" : welcome ? "שמירה והמשך" : "שמירה"}
+            {pending ? t("שומרת…") : welcome ? t("שמירה והמשך") : t("שמירה")}
           </Button>
           {welcome ? (
             <Link href="/quotes/new" className="link-gold text-sm text-muted-foreground">
-              אמלא אחר כך
+              {t("אמלא אחר כך")}
             </Link>
           ) : (
             <Button type="button" variant="ghost" disabled={pending} onClick={onCancel}>
-              ביטול
+              {t("ביטול")}
             </Button>
           )}
           {error && (

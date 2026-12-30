@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { getT } from "@/lib/locale";
 import { createClient } from "@/lib/supabase/server";
 
 export type AuthState = { error?: string } | undefined;
@@ -27,7 +28,9 @@ export async function signUp(_prev: AuthState, formData: FormData): Promise<Auth
 
   if (error) {
     if (error.code === "user_already_exists") return { error: "כבר יש חשבון עם המייל הזה. אפשר להתחבר." };
-    return { error: `ההרשמה לא הצליחה: ${error.message}` };
+    // The only message with Supabase's own (English) text in it, so it is translated here; the form translates the rest.
+    const { t } = await getT();
+    return { error: t("ההרשמה לא הצליחה: {message}", { message: error.message }) };
   }
   if (!data.session) return { error: "ההרשמה נקלטה. אפשר להתחבר." };
 

@@ -3,6 +3,7 @@
 //       fallback and the result marks it. If neither exists, she is asked to enter it.
 // Price: only her own price. No fallback: a missing price stops the calculation.
 
+import { tr, type Locale } from "@/lib/i18n";
 import { INCLUDED_IN_BASE, STANDALONE } from "@/lib/items";
 
 export type Unit = "per_set" | "per_nail";
@@ -85,10 +86,11 @@ export function calculateQuote(lines: QuoteLine[]): QuoteResult {
 }
 
 /** One finished treatment: "לקח 15 דק' יותר מהמשוער". */
-export function actualVsEstimate(actual: number, estimated: number): string {
+export function actualVsEstimate(actual: number, estimated: number, locale: Locale = "he"): string {
   const diff = actual - estimated;
-  if (diff === 0) return "לקח כמו הזמן המשוער";
-  return `לקח ${formatMinutes(Math.abs(diff))} ${diff > 0 ? "יותר" : "פחות"} מהמשוער`;
+  if (diff === 0) return tr(locale, "לקח כמו הזמן המשוער");
+  const time = formatMinutes(Math.abs(diff), locale);
+  return tr(locale, diff > 0 ? "לקח {time} יותר מהמשוער" : "לקח {time} פחות מהמשוער", { time });
 }
 
 /** Minimum finished treatments (with actual time) before the history shows an average. */
@@ -104,9 +106,10 @@ export function averageDeviation(quotes: { estimated_minutes: number; actual_min
   return Math.round(done.reduce((s, q) => s + (q.actual_minutes! - q.estimated_minutes), 0) / done.length);
 }
 
-export function deviationSummary(avg: number): string {
-  if (avg === 0) return "בממוצע את מסיימת בזמן המשוער";
-  return `בממוצע את מסיימת ${formatMinutes(Math.abs(avg))} ${avg > 0 ? "אחרי" : "לפני"} ההערכה`;
+export function deviationSummary(avg: number, locale: Locale = "he"): string {
+  if (avg === 0) return tr(locale, "בממוצע את מסיימת בזמן המשוער");
+  const time = formatMinutes(Math.abs(avg), locale);
+  return tr(locale, avg > 0 ? "בממוצע את מסיימת {time} אחרי ההערכה" : "בממוצע את מסיימת {time} לפני ההערכה", { time });
 }
 
 /**
@@ -118,16 +121,19 @@ export function roundUpTo5(minutes: number): number {
   return Math.ceil(minutes / 5) * 5;
 }
 
-export function formatMinutes(total: number): string {
+/** Hebrew: "שעה ו-11 דק'". English: "1 hr 11 min". */
+export function formatMinutes(total: number, locale: Locale = "he"): string {
   const h = Math.floor(total / 60);
   const m = total % 60;
+  if (locale === "en") return [h ? `${h} hr` : "", m || !h ? `${m} min` : ""].filter(Boolean).join(" ");
   if (!h) return m === 1 ? "דקה" : `${m} דק'`;
   const hours = h === 1 ? "שעה" : h === 2 ? "שעתיים" : `${h} שעות`;
   if (!m) return hours;
   return m === 1 ? `${hours} ודקה` : `${hours} ו-${m} דק'`;
 }
 
-export function formatPrice(n: number): string {
+export function formatPrice(n: number, locale: Locale = "he"): string {
+  if (locale === "en") return `₪${n.toLocaleString("en-US")}`;
   return `${n.toLocaleString("he-IL")} ₪`;
 }
 

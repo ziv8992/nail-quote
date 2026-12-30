@@ -2,13 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { useLocale, useT } from "@/components/locale-provider";
 import { NEW_QUOTE_EVENT } from "@/components/new-quote-link";
+import { describe } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
   ART_LEVELS,
   BUILD_LENGTHS,
-  DESCRIPTIONS,
   DETECTABLE,
   FILL_TO_FULL_SET,
   FULL_SET_NAILS,
@@ -40,10 +41,11 @@ const SLOW_AFTER_MS = 20_000;
 
 /** Waiting screen: the photo with a soft scan line, and a sentence that changes every 1.5 seconds. */
 function Detecting({ preview }: { preview: string | null }) {
+  const t = useT();
   const [tick, setTick] = useState(0);
   const [slow, setSlow] = useState(false);
   useEffect(() => {
-    const id = setInterval(() => setTick((t) => t + 1), 1500);
+    const id = setInterval(() => setTick((n) => n + 1), 1500);
     const slowId = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
     return () => {
       clearInterval(id);
@@ -55,14 +57,14 @@ function Detecting({ preview }: { preview: string | null }) {
       {preview && (
         <div className="photo-frame relative mx-auto aspect-square w-full max-w-xs">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={preview} alt="תמונת ההשראה בזיהוי" className="size-full object-cover" />
+          <img src={preview} alt={t("תמונת ההשראה בזיהוי")} className="size-full object-cover" />
           <div aria-hidden className="scan-line" />
         </div>
       )}
       <p key={tick} className="wait-message text-center font-heading text-xl">
-        {WAIT_MESSAGES[tick % WAIT_MESSAGES.length]}
+        {t(WAIT_MESSAGES[tick % WAIT_MESSAGES.length])}
       </p>
-      {slow && <p className="text-center text-sm text-muted-foreground">זה לוקח קצת יותר זמן מהרגיל, עוד רגע</p>}
+      {slow && <p className="text-center text-sm text-muted-foreground">{t("זה לוקח קצת יותר זמן מהרגיל, עוד רגע")}</p>}
     </div>
   );
 }
@@ -117,11 +119,13 @@ export function NewQuote(props: { userId: string; options: Option[] }) {
 }
 
 function QuoteFlow({ userId, options }: { userId: string; options: Option[] }) {
+  const t = useT();
+  const locale = useLocale();
   const byKey = useMemo(() => new Map(options.map((o) => [o.key, o])), [options]);
   const offered = (key: string) => byKey.has(key) && !byKey.get(key)!.notOffered;
 
-  const treatments = (Object.keys(TREATMENTS) as Treatment[]).filter((t) =>
-    t === "build" ? Object.keys(BUILD_LENGTHS).some(offered) : offered(t),
+  const treatments = (Object.keys(TREATMENTS) as Treatment[]).filter((tr) =>
+    tr === "build" ? Object.keys(BUILD_LENGTHS).some(offered) : offered(tr),
   );
   const lengths = (Object.keys(BUILD_LENGTHS) as BuildLength[]).filter(offered);
 
@@ -146,15 +150,15 @@ function QuoteFlow({ userId, options }: { userId: string; options: Option[] }) {
   function pick(f: File | undefined) {
     setError(null);
     if (!f) return;
-    if (!f.type.startsWith("image/")) return setError("זה לא קובץ תמונה.");
-    if (f.size > 25 * 1024 * 1024) return setError("התמונה גדולה מדי.");
+    if (!f.type.startsWith("image/")) return setError(t("זה לא קובץ תמונה."));
+    if (f.size > 25 * 1024 * 1024) return setError(t("התמונה גדולה מדי."));
     setFile(f);
     setPreview(URL.createObjectURL(f));
   }
 
   function showResult(result: DetectResult) {
     if (!result.ok) {
-      setError(result.error);
+      setError(t(result.error));
       setStep(result.aiFailed ? "failed" : "upload");
       return;
     }
@@ -195,7 +199,7 @@ function QuoteFlow({ userId, options }: { userId: string; options: Option[] }) {
         if (uploadError) throw uploadError;
         setPath(uploaded);
       } catch {
-        setError("ההעלאה לא הצליחה. נסי שוב.");
+        setError(t("ההעלאה לא הצליחה. נסי שוב."));
         setStep("upload");
         return;
       }
@@ -203,7 +207,7 @@ function QuoteFlow({ userId, options }: { userId: string; options: Option[] }) {
     try {
       showResult(await detect(uploaded));
     } catch {
-      setError("החיבור לשרת נכשל.");
+      setError(t("החיבור לשרת נכשל."));
       setStep("failed");
     }
   }
@@ -216,7 +220,7 @@ function QuoteFlow({ userId, options }: { userId: string; options: Option[] }) {
       if (result.ok) setError(null);
       showResult(result.ok ? result : { ...result, aiFailed: true });
     } catch {
-      setError("החיבור לשרת נכשל.");
+      setError(t("החיבור לשרת נכשל."));
     }
     setSaving(false);
   }
@@ -250,7 +254,7 @@ function QuoteFlow({ userId, options }: { userId: string; options: Option[] }) {
     const result = await saveConfirmation(quoteId, base, items);
     setSaving(false);
     if (!result.ok && "error" in result) {
-      setError(result.error);
+      setError(t(result.error));
       return;
     }
     setOutcome(result);
@@ -275,10 +279,11 @@ function QuoteFlow({ userId, options }: { userId: string; options: Option[] }) {
     );
   }
   const artLevels = ART_LEVELS.filter(offered);
+  const addingDescription = adding ? describe(locale, adding) : undefined;
   const treatmentText = treatment
     ? treatment === "build" && length
-      ? `${TREATMENTS.build} – ${BUILD_LENGTHS[length]}`
-      : TREATMENTS[treatment]
+      ? `${t(TREATMENTS.build)} – ${t(BUILD_LENGTHS[length])}`
+      : t(TREATMENTS[treatment])
     : "";
 
   if (step === "result" && quoteId && outcome) {
@@ -293,16 +298,16 @@ function QuoteFlow({ userId, options }: { userId: string; options: Option[] }) {
         {preview && (
           <span className="photo-frame mx-auto aspect-square w-full max-w-xs">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={preview} alt="תמונת ההשראה" className="size-full object-cover" />
+            <img src={preview} alt={t("תמונת ההשראה")} className="size-full object-cover" />
           </span>
         )}
         <p role="alert" className="font-heading text-2xl">{error}</p>
         <div className="space-y-4">
           <Button className="h-12 w-full" onClick={runDetection} disabled={saving}>
-            לנסות שוב
+            {t("לנסות שוב")}
           </Button>
           <Button variant="outline" onClick={addManually} disabled={saving}>
-            להוסיף רכיבים ידנית
+            {t("להוסיף רכיבים ידנית")}
           </Button>
         </div>
       </div>
@@ -316,18 +321,18 @@ function QuoteFlow({ userId, options }: { userId: string; options: Option[] }) {
           {preview && (
             <span className="photo-frame photo-frame-sm size-28">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={preview} alt="תמונת ההשראה" className="size-full object-cover" />
+              <img src={preview} alt={t("תמונת ההשראה")} className="size-full object-cover" />
             </span>
           )}
-          <h2 className="mt-6 font-heading text-3xl">זה מה שראינו</h2>
-          <p className="mt-1 text-sm text-muted-foreground">אפשר לתקן לפני שממשיכים</p>
+          <h2 className="mt-6 font-heading text-3xl">{t("זה מה שראינו")}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{t("אפשר לתקן לפני שממשיכים")}</p>
           <p className="eyebrow mt-4">{treatmentText}</p>
         </div>
 
         <hr className="rule-gold" />
 
         {rows.length === 0 ? (
-          <p className="text-center text-sm text-muted-foreground">לא זוהו רכיבים</p>
+          <p className="text-center text-sm text-muted-foreground">{t("לא זוהו רכיבים")}</p>
         ) : (
           <ul className="divide-y divide-border">
             {rows.map((r, idx) => {
@@ -343,11 +348,11 @@ function QuoteFlow({ userId, options }: { userId: string; options: Option[] }) {
                     className="check"
                   />
                   <label htmlFor={`row_${r.item_key}`} className={`flex-1 ${r.checked ? "" : "text-muted-foreground line-through"}`}>
-                    {art ? "ציור" : opt.name}
-                    {r.lowConfidence && <span className="eyebrow ms-2">כדאי לבדוק</span>}
+                    {art ? t("ציור") : t(opt.name)}
+                    {r.lowConfidence && <span className="eyebrow ms-2">{t("כדאי לבדוק")}</span>}
                   </label>
                   {art && (
-                    <div role="radiogroup" aria-label="רמת הציור" className="flex gap-5 text-sm">
+                    <div role="radiogroup" aria-label={t("רמת הציור")} className="flex gap-5 text-sm">
                       {artLevels.map((level) => (
                         <label key={level} className="choice">
                           <input
@@ -361,7 +366,7 @@ function QuoteFlow({ userId, options }: { userId: string; options: Option[] }) {
                             }
                             className="sr-only"
                           />
-                          {ART_LABEL[level]}
+                          {t(ART_LABEL[level])}
                         </label>
                       ))}
                     </div>
@@ -369,7 +374,7 @@ function QuoteFlow({ userId, options }: { userId: string; options: Option[] }) {
                   {opt.perNail && (
                     <div className="flex items-center gap-2">
                       <Label htmlFor={`count_${r.item_key}`} className="text-xs text-muted-foreground">
-                        ציפורניים
+                        {t("ציפורניים")}
                       </Label>
                       <input
                         id={`count_${r.item_key}`}
@@ -395,16 +400,18 @@ function QuoteFlow({ userId, options }: { userId: string; options: Option[] }) {
         {canFill && (
           <div role="radiogroup" aria-labelledby="full_set_q" className="space-y-3 text-center">
             <p id="full_set_q" className="text-sm">
-              {nailsSeen === 1 ? "בתמונה נראתה ציפורן אחת" : `בתמונה נראו ${nailsSeen} ציפורניים`}. להשלים לסט מלא של {FULL_SET_NAILS}?
+              {nailsSeen === 1
+                ? t("בתמונה נראתה ציפורן אחת. להשלים לסט מלא של {full}?", { full: FULL_SET_NAILS })
+                : t("בתמונה נראו {count} ציפורניים. להשלים לסט מלא של {full}?", { count: nailsSeen!, full: FULL_SET_NAILS })}
             </p>
             <div className="flex justify-center gap-6 text-sm">
               <label className="choice">
                 <input type="radio" name="full_set" checked={fullSet} onChange={() => chooseFullSet(true)} className="sr-only" />
-                להשלים ל-{FULL_SET_NAILS}
+                {t("להשלים ל-{full}", { full: FULL_SET_NAILS })}
               </label>
               <label className="choice">
                 <input type="radio" name="full_set" checked={!fullSet} onChange={() => chooseFullSet(false)} className="sr-only" />
-                כמו בתמונה
+                {t("כמו בתמונה")}
               </label>
             </div>
           </div>
@@ -414,32 +421,32 @@ function QuoteFlow({ userId, options }: { userId: string; options: Option[] }) {
           <div>
           <div className="flex items-end gap-4">
             <div className="flex-1 space-y-1">
-              <Label htmlFor="add_item" className="eyebrow">הוספת רכיב</Label>
+              <Label htmlFor="add_item" className="eyebrow">{t("הוספת רכיב")}</Label>
               <select
                 id="add_item"
-                aria-describedby={DESCRIPTIONS[adding] ? "add_item_desc" : undefined}
+                aria-describedby={addingDescription ? "add_item_desc" : undefined}
                 value={adding}
                 onChange={(e) => setAdding(e.target.value)}
                 className="w-full border-0 border-b border-input bg-transparent py-2 outline-none focus:border-primary"
               >
-                <option value="">בחירה…</option>
+                <option value="">{t("בחירה…")}</option>
                 {addable.map((k) => (
-                  <option key={k} value={k}>{byKey.get(k)!.name}</option>
+                  <option key={k} value={k}>{t(byKey.get(k)!.name)}</option>
                 ))}
               </select>
             </div>
             <Button type="button" variant="outline" onClick={addRow} disabled={!adding}>
-              הוספה
+              {t("הוספה")}
             </Button>
           </div>
           {/* A native list can't show a second line per option: the chosen component's explanation shows here. */}
-          {DESCRIPTIONS[adding] && <p id="add_item_desc" className="mt-1.5 text-xs text-muted-foreground">{DESCRIPTIONS[adding]}</p>}
+          {addingDescription && <p id="add_item_desc" className="mt-1.5 text-xs text-muted-foreground">{addingDescription}</p>}
           </div>
         )}
 
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <Button className="h-12 w-full" onClick={save} disabled={saving}>
-          {saving ? "שומרת…" : "אישור ושמירה"}
+          {saving ? t("שומרת…") : t("אישור ושמירה")}
         </Button>
       </div>
     );
@@ -448,26 +455,26 @@ function QuoteFlow({ userId, options }: { userId: string; options: Option[] }) {
   return (
     <div className="space-y-10">
       <div className="text-center">
-        <h1 className="font-heading text-4xl">הצעה חדשה</h1>
-        <p className="mt-2 text-muted-foreground">מתמונה למחיר, בכמה שניות</p>
+        <h1 className="font-heading text-4xl">{t("הצעה חדשה")}</h1>
+        <p className="mt-2 text-muted-foreground">{t("מתמונה למחיר, בכמה שניות")}</p>
       </div>
 
       <section aria-labelledby="photo_title" className="space-y-3">
-        <h2 id="photo_title" className="eyebrow text-center">התמונה מהלקוחה</h2>
+        <h2 id="photo_title" className="eyebrow text-center">{t("התמונה מהלקוחה")}</h2>
         {preview ? (
           <div className="flex flex-col items-center gap-4">
             <span className="photo-frame aspect-square w-full max-w-xs">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={preview} alt="התמונה שנבחרה" className="size-full object-cover" />
+              <img src={preview} alt={t("התמונה שנבחרה")} className="size-full object-cover" />
             </span>
             <button type="button" className="link-gold text-sm" onClick={() => { setFile(null); setPreview(null); setPath(null); }}>
-              החלפת תמונה
+              {t("החלפת תמונה")}
             </button>
           </div>
         ) : (
           <label className="relative flex h-44 cursor-pointer items-center justify-center bg-beige text-lg has-focus-visible:outline-2 has-focus-visible:outline-ring">
             <span aria-hidden className="pointer-events-none absolute inset-3 border border-gold" />
-            העלאת תמונה
+            {t("העלאת תמונה")}
             <input
               type="file"
               accept="image/*"
@@ -479,31 +486,31 @@ function QuoteFlow({ userId, options }: { userId: string; options: Option[] }) {
       </section>
 
       <fieldset className="space-y-5 text-center">
-        <legend className="eyebrow mx-auto mb-4">הבסיס</legend>
+        <legend className="eyebrow mx-auto mb-4">{t("הבסיס")}</legend>
         {treatments.length === 0 && (
-          <p className="text-sm text-muted-foreground">אין טיפולים פעילים במחירון.</p>
+          <p className="text-sm text-muted-foreground">{t("אין טיפולים פעילים במחירון.")}</p>
         )}
         <div className="flex flex-wrap justify-center gap-x-8 gap-y-4">
-          {treatments.map((t) => (
-            <label key={t} className="choice text-lg">
+          {treatments.map((tr) => (
+            <label key={tr} className="choice text-lg">
               <input
                 type="radio"
                 name="treatment"
-                value={t}
-                checked={treatment === t}
-                onChange={() => { setTreatment(t); if (t !== "build") setLength(null); }}
+                value={tr}
+                checked={treatment === tr}
+                onChange={() => { setTreatment(tr); if (tr !== "build") setLength(null); }}
                 className="sr-only"
               />
-              {TREATMENTS[t]}
+              {t(TREATMENTS[tr])}
             </label>
           ))}
         </div>
         {treatment === "build" && (
-          <div role="radiogroup" aria-label="אורך" className="flex flex-wrap justify-center gap-x-6 gap-y-3 pt-2 text-sm">
+          <div role="radiogroup" aria-label={t("אורך")} className="flex flex-wrap justify-center gap-x-6 gap-y-3 pt-2 text-sm">
             {lengths.map((l) => (
               <label key={l} className="choice">
                 <input type="radio" name="length" value={l} checked={length === l} onChange={() => setLength(l)} className="sr-only" />
-                {BUILD_LENGTHS[l]}
+                {t(BUILD_LENGTHS[l])}
               </label>
             ))}
           </div>
@@ -512,7 +519,7 @@ function QuoteFlow({ userId, options }: { userId: string; options: Option[] }) {
 
       {error && <p role="alert" className="text-center text-sm text-destructive">{error}</p>}
       <Button className="h-12 w-full" onClick={runDetection} disabled={!file || !base}>
-        ניתוח העיצוב
+        {t("ניתוח העיצוב")}
       </Button>
     </div>
   );

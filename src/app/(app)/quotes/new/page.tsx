@@ -1,15 +1,20 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { getT } from "@/lib/locale";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import { NewQuote, type Option } from "./new-quote";
 
-export const metadata: Metadata = { title: "הצעה חדשה" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("הצעה חדשה") };
+}
 
-export default function NewQuotePage() {
+export default async function NewQuotePage() {
+  const { t } = await getT();
   return (
     <div>
-      <Suspense fallback={<p className="text-center text-muted-foreground">טוען…</p>}>
+      <Suspense fallback={<p className="text-center text-muted-foreground">{t("טוען…")}</p>}>
         <Loader />
       </Suspense>
     </div>
@@ -26,7 +31,8 @@ async function Loader() {
     .select("item_key, name_he, unit, not_offered")
     .order("sort_order");
   if (error) {
-    return <p role="alert" className="text-center text-destructive">המחירון לא נטען. נסי לרענן.</p>;
+    const { t } = await getT();
+    return <p role="alert" className="text-center text-destructive">{t("המחירון לא נטען. נסי לרענן.")}</p>;
   }
 
   const options: Option[] = (data ?? []).map((r) => ({

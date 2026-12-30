@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
 import { AuthForm } from "@/components/auth-form";
+import { getT } from "@/lib/locale";
 
-export const metadata: Metadata = { title: "כניסה" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("כניסה") };
+}
 
 export default function LoginPage() {
   return <AuthForm mode="login" />;

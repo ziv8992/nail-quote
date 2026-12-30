@@ -2,15 +2,20 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { INCLUDED_IN_BASE } from "@/lib/items";
+import { getT } from "@/lib/locale";
 import { averageMinutes } from "@/lib/pricing";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import { PriceList as PriceListView, type Row } from "./price-list-form";
 
-export const metadata: Metadata = { title: "המחירון שלי" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("המחירון שלי") };
+}
 
-export default function PriceListPage({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
+export default async function PriceListPage({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
+  const { t } = await getT();
   return (
-    <Suspense fallback={<p className="text-muted-foreground">טוען…</p>}>
+    <Suspense fallback={<p className="text-muted-foreground">{t("טוען…")}</p>}>
       <PriceList searchParams={searchParams} />
     </Suspense>
   );
@@ -20,6 +25,7 @@ async function PriceList({ searchParams }: { searchParams: Promise<{ welcome?: s
   const userId = await getUserId();
   if (!userId) redirect("/login");
   const welcome = (await searchParams).welcome === "1";
+  const { t } = await getT();
 
   const supabase = await createClient();
   const [{ data: items, error }, { data: defaults }] = await Promise.all([
@@ -50,8 +56,8 @@ async function PriceList({ searchParams }: { searchParams: Promise<{ welcome?: s
   if (error) {
     return (
       <div>
-        <h1 className="font-heading text-3xl">המחירון שלי</h1>
-        <p role="alert" className="mt-6 text-destructive">המחירון לא נטען. נסי לרענן.</p>
+        <h1 className="font-heading text-3xl">{t("המחירון שלי")}</h1>
+        <p role="alert" className="mt-6 text-destructive">{t("המחירון לא נטען. נסי לרענן.")}</p>
       </div>
     );
   }
@@ -60,8 +66,8 @@ async function PriceList({ searchParams }: { searchParams: Promise<{ welcome?: s
     <PriceListView
       rows={rows}
       welcome={welcome}
-      title={welcome ? "בואי נכיר את הקצב שלך" : "המחירון שלי"}
-      subtitle={welcome ? "פעם אחת, וזהו" : "הזמנים והמחירים שלך"}
+      title={t(welcome ? "בואי נכיר את הקצב שלך" : "המחירון שלי")}
+      subtitle={t(welcome ? "פעם אחת, וזהו" : "הזמנים והמחירים שלך")}
     />
   );
 }

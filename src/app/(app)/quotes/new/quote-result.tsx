@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { QuoteView } from "@/components/quote-view";
+import { useT } from "@/components/locale-provider";
 import { completeQuote, type Entry, type MissingValue, type PriceOutcome, type Priced } from "../actions";
 
 export function QuoteResult({
@@ -18,9 +19,10 @@ export function QuoteResult({
   onNew: () => void;
 }) {
   const [outcome, setOutcome] = useState(initial);
+  const t = useT();
   if (outcome.ok) return <Breakdown quote={outcome.quote} imageUrl={imageUrl} onNew={onNew} />;
   if ("missing" in outcome) return <MissingForm quoteId={quoteId} missing={outcome.missing} onDone={setOutcome} />;
-  return <p role="alert" className="mt-8 text-sm text-destructive">{outcome.error}</p>;
+  return <p role="alert" className="mt-8 text-sm text-destructive">{t(outcome.error)}</p>;
 }
 
 type Draft = { price: string; minutes: string; save: boolean };
@@ -31,6 +33,7 @@ function MissingForm({ quoteId, missing, onDone }: { quoteId: number; missing: M
   );
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const t = useT();
   const set = (key: string, patch: Partial<Draft>) => setDrafts((d) => ({ ...d, [key]: { ...d[key], ...patch } }));
 
   async function submit(e: React.FormEvent) {
@@ -41,11 +44,11 @@ function MissingForm({ quoteId, missing, onDone }: { quoteId: number; missing: M
       const d = drafts[m.item_key];
       const entry: Entry = { item_key: m.item_key, saveToPriceList: d.save };
       if (m.needPrice) {
-        if (d.price.trim() === "") return setError(`חסר מחיר ל${m.name}.`);
+        if (d.price.trim() === "") return setError(t("חסר מחיר ל{name}.", { name: t(m.name) }));
         entry.price = Number(d.price);
       }
       if (m.needMinutes) {
-        if (d.minutes.trim() === "") return setError(`חסר זמן ל${m.name}.`);
+        if (d.minutes.trim() === "") return setError(t("חסר זמן ל{name}.", { name: t(m.name) }));
         entry.minutes = Number(d.minutes);
       }
       entries.push(entry);
@@ -53,26 +56,26 @@ function MissingForm({ quoteId, missing, onDone }: { quoteId: number; missing: M
     setPending(true);
     const result = await completeQuote(quoteId, entries);
     setPending(false);
-    if (!result.ok && "error" in result) return setError(result.error);
+    if (!result.ok && "error" in result) return setError(t(result.error));
     onDone(result);
   }
 
   return (
     <form onSubmit={submit} className="space-y-8">
       <div className="text-center">
-        <h2 className="font-heading text-3xl">עוד פרט קטן</h2>
-        <p className="mt-1 text-sm text-muted-foreground">חסר במחירון שלך</p>
+        <h2 className="font-heading text-3xl">{t("עוד פרט קטן")}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{t("חסר במחירון שלך")}</p>
       </div>
       <ul className="divide-y divide-border border-y border-gold">
         {missing.map((m) => {
           const d = drafts[m.item_key];
           return (
             <li key={m.item_key} className="space-y-4 py-5">
-              <p>{m.name}</p>
+              <p>{t(m.name)}</p>
               <div className="flex flex-wrap gap-4">
                 {m.needPrice && (
                   <div className="space-y-1">
-                    <Label htmlFor={`price_${m.item_key}`} className="eyebrow">{m.perNail ? "מחיר לציפורן (₪)" : "מחיר (₪)"}</Label>
+                    <Label htmlFor={`price_${m.item_key}`} className="eyebrow">{t(m.perNail ? "מחיר לציפורן (₪)" : "מחיר (₪)")}</Label>
                     <input
                       id={`price_${m.item_key}`}
                       type="number"
@@ -87,7 +90,7 @@ function MissingForm({ quoteId, missing, onDone }: { quoteId: number; missing: M
                 )}
                 {m.needMinutes && (
                   <div className="space-y-1">
-                    <Label htmlFor={`minutes_${m.item_key}`} className="eyebrow">{m.perNail ? "זמן לציפורן (דקות)" : "זמן (דקות)"}</Label>
+                    <Label htmlFor={`minutes_${m.item_key}`} className="eyebrow">{t(m.perNail ? "זמן לציפורן (דקות)" : "זמן (דקות)")}</Label>
                     <input
                       id={`minutes_${m.item_key}`}
                       type="number"
@@ -108,7 +111,7 @@ function MissingForm({ quoteId, missing, onDone }: { quoteId: number; missing: M
                   onChange={(e) => set(m.item_key, { save: e.target.checked })}
                   className="check"
                 />
-                לשמור גם במחירון
+                {t("לשמור גם במחירון")}
               </label>
             </li>
           );
@@ -116,19 +119,20 @@ function MissingForm({ quoteId, missing, onDone }: { quoteId: number; missing: M
       </ul>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <Button type="submit" className="h-12 w-full" disabled={pending}>
-        {pending ? "מחשבת…" : "המשך"}
+        {pending ? t("מחשבת…") : t("המשך")}
       </Button>
     </form>
   );
 }
 
 function Breakdown({ quote, imageUrl, onNew }: { quote: Priced; imageUrl: string | null; onNew: () => void }) {
+  const t = useT();
   return (
     <div className="space-y-8">
       <QuoteView quote={quote} imageUrl={imageUrl} />
       <div className="text-center">
       <Button variant="ghost" onClick={onNew}>
-        הצעה חדשה
+        {t("הצעה חדשה")}
       </Button>
       </div>
     </div>
