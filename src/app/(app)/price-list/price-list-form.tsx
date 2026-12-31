@@ -7,8 +7,9 @@ import { Button } from "@/components/ui/button";
 import { useLocale, useT } from "@/components/locale-provider";
 import { baseIncludes, describe } from "@/lib/i18n";
 import { BASE_KEYS, PRICE_GROUPS } from "@/lib/items";
-import { formatMinutes, formatPrice, isMissing, type Unit } from "@/lib/pricing";
-import { savePriceList } from "./actions";
+import { CurrencyProvider, useCurrency } from "@/components/currency-provider";
+import { CURRENCIES, currencySymbol, formatMinutes, formatPrice, isMissing, type Currency, type Unit } from "@/lib/pricing";
+import { saveCurrency, savePriceList } from "./actions";
 
 export type Row = {
   id: number;
@@ -60,17 +61,21 @@ function MissingDot({ id, label }: { id: string; label: string }) {
  */
 export function PriceList({ rows, welcome, title, subtitle }: { rows: Row[]; welcome: boolean; title: string; subtitle: string }) {
   const t = useT();
+  // Her currency as she picks it, so the symbol changes at once, also mid-edit (no refresh, so no draft is lost).
+  const [currency, setCurrency] = useState(useCurrency());
   const [editing, setEditing] = useState(welcome);
   const [saved, setSaved] = useState(false);
-  const [seen, setSeen] = useState({ rows, welcome, version: 0 });
-  if (seen.rows !== rows || seen.welcome !== welcome) {
+  // Compared by content: a refresh that changes nothing in the rows (e.g. after saving the currency) keeps her draft.
+  const rowsKey = JSON.stringify(rows);
+  const [seen, setSeen] = useState({ rowsKey, welcome, version: 0 });
+  if (seen.rowsKey !== rowsKey || seen.welcome !== welcome) {
     // Fresh data from the server (a new visit or the refresh after saving): drop any stale draft.
-    setSeen({ rows, welcome, version: seen.version + 1 });
+    setSeen({ rowsKey, welcome, version: seen.version + 1 });
     setEditing(welcome);
   }
 
   return (
-    <div>
+    <CurrencyProvider currency={currency}>
       <div className="text-center">
         <h1 className="font-heading text-3xl sm:text-4xl">{title}</h1>
         <p className="mt-2 text-muted-foreground">{subtitle}</p>
@@ -79,6 +84,7 @@ export function PriceList({ rows, welcome, title, subtitle }: { rows: Row[]; wel
             {t("עריכה")}
           </Button>
         )}
+        <CurrencyPicker currency={currency} onChange={setCurrency} />
       </div>
       {editing ? (
         <PriceListForm
@@ -91,11 +97,64 @@ export function PriceList({ rows, welcome, title, subtitle }: { rows: Row[]; wel
       ) : (
         <MenuView rows={rows} saved={saved} />
       )}
+    </CurrencyProvider>
+  );
+}
+
+/**
+ * Her currency (profiles.currency). Saved as soon as she picks one. Only the symbol changes: prices are never converted.
+ */
+function CurrencyPicker({ currency, onChange }: { currency: Currency; onChange: (c: Currency) => void }) {
+  const t = useT();
+  const locale = useLocale();
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState("");
+  const [pending, startTransition] = useTransition();
+
+  function choose(c: Currency) {
+    const before = currency;
+    onChange(c);
+    setError(null);
+    setStatus("");
+    startTransition(async () => {
+      const result = await saveCurrency(c);
+      if (result.error) {
+        onChange(before);
+        setError(t(result.error));
+        return;
+      }
+      setStatus(t("נשמר"));
+    });
+  }
+
+  return (
+    <div className="mt-5">
+      <div role="radiogroup" aria-label={t("מטבע")} className="flex flex-wrap items-baseline justify-center gap-x-5 gap-y-2 text-sm">
+        <span className="eyebrow">{t("מטבע")}</span>
+        {CURRENCIES.map((c) => (
+          <label key={c} className="choice">
+            <input
+              type="radio"
+              name="currency"
+              value={c}
+              checked={currency === c}
+              disabled={pending}
+              onChange={() => choose(c)}
+              className="sr-only"
+            />
+            <bdi dir="ltr">{currencySymbol(c, locale)} {c}</bdi>
+          </label>
+        ))}
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">{t("רק הסימן משתנה. המחירים לא מומרים.")}</p>
+      <p aria-live="polite" className="sr-only">{status}</p>
+      {error && <p role="alert" className="mt-1 text-sm text-destructive">{error}</p>}
     </div>
   );
 }
 
 function MenuView({ rows, saved }: { rows: Row[]; saved: boolean }) {
+  const currency = useCurrency();
   const locale = useLocale();
   const t = useT();
   const groups = groupRows(rows.filter((r) => !r.not_offered));
@@ -125,7 +184,7 @@ function MenuView({ rows, saved }: { rows: Row[]; saved: boolean }) {
                     </span>
                   </span>
                   <span aria-hidden className="leader" />
-                  <span className="shrink-0 font-heading text-lg tabular-nums">{r.price != null ? formatPrice(r.price, locale) : none}</span>
+                  <span className="shrink-0 font-heading text-lg tabular-nums">{r.price != null ? formatPrice(r.price, locale, currency) : none}</span>
                 </div>
                 {describe(locale, r.item_key) && <p className="mt-0.5 text-xs text-muted-foreground">{describe(locale, r.item_key)}</p>}
                 {BASE_KEYS.includes(r.item_key) && <p className="mt-0.5 text-xs text-muted-foreground">{baseIncludes(locale)}</p>}
@@ -151,6 +210,7 @@ function PriceListForm({
 }) {
   const router = useRouter();
   const locale = useLocale();
+  const currency = useCurrency();
   const t = useT();
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -222,7 +282,7 @@ function PriceListForm({
           <tr className="text-xs text-muted-foreground">
             <th scope="col" className="pb-2 text-start font-normal">{t("רכיב")}</th>
             <th scope="col" className="pb-2 ps-3 text-start font-normal">{t("דקות")}</th>
-            <th scope="col" className="pb-2 ps-3 text-start font-normal">{t("מחיר (₪)")}</th>
+            <th scope="col" className="pb-2 ps-3 text-start font-normal">{t("מחיר ({symbol})", { symbol: currencySymbol(currency, locale) })}</th>
             <th scope="col" className="pb-2 font-normal"><span className="sr-only">{t("לא עושה")}</span></th>
           </tr>
         </thead>

@@ -5,14 +5,15 @@ import { buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { cn } from "cn";
 import { useLocale } from "@/components/locale-provider";
+import { useCurrency } from "@/components/currency-provider";
 import { tr, type Locale } from "@/lib/i18n";
 import { StickyAction } from "@/components/flow";
 import { QuoteSummary, lineName } from "@/components/quote-summary";
-import { formatMinutes, formatPrice, type Priced } from "@/lib/pricing";
+import { formatMinutes, formatPrice, type Currency, type Priced } from "@/lib/pricing";
 import { clientMessage } from "@/lib/client-message";
 
 /** Google Calendar "add event" link. Starts tomorrow at 10:00 only as a placeholder: she picks the real slot there. */
-function calendarLink(q: Priced, locale: Locale) {
+function calendarLink(q: Priced, locale: Locale, currency: Currency) {
   const pad = (n: number) => String(n).padStart(2, "0");
   const stamp = (d: Date) =>
     `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
@@ -24,7 +25,7 @@ function calendarLink(q: Priced, locale: Locale) {
     ...q.lines.map((l) => `• ${lineName(l, locale)}: ${formatMinutes(l.minutes, locale)}`),
     "",
     `${tr(locale, "זמן משוער")}: ${formatMinutes(q.totalMinutes, locale)}`,
-    `${tr(locale, "מחיר מומלץ")}: ${formatPrice(q.totalPrice, locale)}`,
+    `${tr(locale, "מחיר מומלץ")}: ${formatPrice(q.totalPrice, locale, currency)}`,
   ].join("\n");
   const query = [
     "action=TEMPLATE",
@@ -54,8 +55,9 @@ export function QuoteView({
   children?: React.ReactNode;
 }) {
   const locale = useLocale();
+  const currency = useCurrency();
   const t = (he: string) => tr(locale, he);
-  const [message, setMessage] = useState(() => clientMessage(quote, locale));
+  const [message, setMessage] = useState(() => clientMessage(quote, locale, currency));
   const [copied, setCopied] = useState(false);
 
   async function copy() {
@@ -111,7 +113,7 @@ export function QuoteView({
         />
         {pinAction ? <StickyAction room={false}>{send}</StickyAction> : send}
         <div className="flex items-center justify-center gap-8 pt-2 text-sm">
-          <a href={calendarLink(quote, locale)} target="_blank" rel="noopener noreferrer" className="link-gold">
+          <a href={calendarLink(quote, locale, currency)} target="_blank" rel="noopener noreferrer" className="link-gold">
             {t("הוספה ליומן")}
           </a>
           <button type="button" onClick={copy} className="link-gold">

@@ -183,9 +183,29 @@ export function formatMinutes(total: number, locale: Locale = "he"): string {
   return m === 1 ? `${hours} ודקה` : `${hours} ו-${m} דק'`;
 }
 
-export function formatPrice(n: number, locale: Locale = "he"): string {
-  if (locale === "en") return `₪${n.toLocaleString("en-US")}`;
-  return `${n.toLocaleString("he-IL")} ₪`;
+/** The tech's own currency (profiles.currency, migration 0010). Only the symbol: prices are never converted. */
+export const CURRENCIES = ["ILS", "USD", "EUR", "GBP"] as const;
+export type Currency = (typeof CURRENCIES)[number];
+export const toCurrency = (v: unknown): Currency => (CURRENCIES.includes(v as Currency) ? (v as Currency) : "ILS");
+
+function priceFormat(locale: Locale, currency: Currency) {
+  return new Intl.NumberFormat(locale === "en" ? "en-US" : "he-IL", {
+    style: "currency",
+    currency,
+    currencyDisplay: "narrowSymbol",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  });
+}
+
+/** Hebrew: "160 ₪". English: "₪160". In the tech's own currency. */
+export function formatPrice(n: number, locale: Locale = "he", currency: Currency = "ILS"): string {
+  return priceFormat(locale, currency).format(n);
+}
+
+/** "₪", "$", "€" or "£", for column headings. */
+export function currencySymbol(currency: Currency, locale: Locale = "he"): string {
+  return priceFormat(locale, currency).formatToParts(0).find((p) => p.type === "currency")?.value ?? currency;
 }
 
 /**

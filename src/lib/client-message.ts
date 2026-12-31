@@ -1,5 +1,5 @@
 import type { Locale } from "@/lib/i18n";
-import { detailLevel, formatMinutes, formatPrice, type DetailLevel, type Priced } from "@/lib/pricing";
+import { detailLevel, formatMinutes, formatPrice, type Currency, type DetailLevel, type Priced } from "@/lib/pricing";
 
 const LEVEL_SENTENCE: Record<Locale, Record<DetailLevel, string>> = {
   he: {
@@ -18,9 +18,9 @@ const LEVEL_SENTENCE: Record<Locale, Record<DetailLevel, string>> = {
  * The message for the client, in the wording the tech asked for: no list of components, one sentence by the
  * set's detail level (detailLevel, in code). She can edit it before sending.
  */
-export function clientMessage(q: Priced, locale: Locale = "he") {
+export function clientMessage(q: Priced, locale: Locale = "he", currency: Currency = "ILS") {
   const level = LEVEL_SENTENCE[locale][detailLevel(q)];
-  const price = formatPrice(q.totalPrice, locale);
+  const price = formatPrice(q.totalPrice, locale, currency);
   const time = formatMinutes(q.totalMinutes, locale);
   if (locale === "en") {
     return [

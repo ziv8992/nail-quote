@@ -5,7 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { PinnedRoom, Steps, StickyAction } from "@/components/flow";
 import { QuoteView } from "@/components/quote-view";
-import { useT } from "@/components/locale-provider";
+import { useLocale, useT } from "@/components/locale-provider";
+import { useCurrency } from "@/components/currency-provider";
+import { currencySymbol } from "@/lib/pricing";
 import { completeQuote, type Entry, type MissingValue, type PriceOutcome, type Priced } from "../actions";
 
 export function QuoteResult({
@@ -35,6 +37,7 @@ function MissingForm({ quoteId, missing, onDone }: { quoteId: number; missing: M
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const t = useT();
+  const symbol = currencySymbol(useCurrency(), useLocale());
   const set = (key: string, patch: Partial<Draft>) => setDrafts((d) => ({ ...d, [key]: { ...d[key], ...patch } }));
 
   async function submit(e: React.FormEvent) {
@@ -77,7 +80,7 @@ function MissingForm({ quoteId, missing, onDone }: { quoteId: number; missing: M
               <div className="flex flex-wrap gap-4">
                 {m.needPrice && (
                   <div className="space-y-1">
-                    <Label htmlFor={`price_${m.item_key}`} className="eyebrow">{t(m.perNail ? "מחיר לציפורן (₪)" : "מחיר (₪)")}</Label>
+                    <Label htmlFor={`price_${m.item_key}`} className="eyebrow">{t(m.perNail ? "מחיר לציפורן ({symbol})" : "מחיר ({symbol})", { symbol })}</Label>
                     <input
                       id={`price_${m.item_key}`}
                       type="number"

@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { INCLUDED_IN_BASE } from "@/lib/items";
 import { getT } from "@/lib/locale";
 import { averageMinutes } from "@/lib/pricing";
+import { getCurrency } from "@/lib/profile";
+import { CurrencyProvider } from "@/components/currency-provider";
 import { createClient, getUserId } from "@/lib/supabase/server";
 import { PriceList as PriceListView, type Row } from "./price-list-form";
 
@@ -28,12 +30,13 @@ async function PriceList({ searchParams }: { searchParams: Promise<{ welcome?: s
   const { t } = await getT();
 
   const supabase = await createClient();
-  const [{ data: items, error }, { data: defaults }] = await Promise.all([
+  const [{ data: items, error }, { data: defaults }, currency] = await Promise.all([
     supabase
       .from("price_list")
       .select("id, item_key, name_he, unit, price, minutes, minutes_unknown, not_offered")
       .order("sort_order"),
     supabase.from("default_times").select("key, min_minutes, max_minutes"),
+    getCurrency(),
   ]);
 
   // What every base treatment already includes (cuticle care) is not a row of its own. Its row stays in the database.
@@ -63,11 +66,13 @@ async function PriceList({ searchParams }: { searchParams: Promise<{ welcome?: s
   }
 
   return (
-    <PriceListView
-      rows={rows}
-      welcome={welcome}
-      title={t(welcome ? "בואי נכיר את הקצב שלך" : "המחירון שלי")}
-      subtitle={t(welcome ? "פעם אחת, וזהו" : "הזמנים והמחירים שלך")}
-    />
+    <CurrencyProvider currency={currency}>
+      <PriceListView
+        rows={rows}
+        welcome={welcome}
+        title={t(welcome ? "בואי נכיר את הקצב שלך" : "המחירון שלי")}
+        subtitle={t(welcome ? "פעם אחת, וזהו" : "הזמנים והמחירים שלך")}
+      />
+    </CurrencyProvider>
   );
 }

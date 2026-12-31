@@ -1,6 +1,7 @@
 "use client";
 
 import { useLocale } from "@/components/locale-provider";
+import { useCurrency } from "@/components/currency-provider";
 import { tr, type Locale } from "@/lib/i18n";
 import { AVERAGE_TIME_LABEL, formatMinutes, formatPrice, type Priced } from "@/lib/pricing";
 
@@ -19,6 +20,7 @@ export const lineName = (l: Priced["lines"][number], locale: Locale) => {
  */
 export function QuoteSummary({ quote }: { quote: Priced }) {
   const locale = useLocale();
+  const currency = useCurrency();
   const t = (he: string) => tr(locale, he);
   return (
     <div>
@@ -30,7 +32,7 @@ export function QuoteSummary({ quote }: { quote: Priced }) {
         </div>
         <div className="border-s border-border px-2">
           <dt className="eyebrow">{t("מחיר מומלץ")}</dt>
-          <dd className="mt-2 font-heading text-[2rem] leading-tight tabular-nums sm:text-[2.75rem]">{formatPrice(quote.totalPrice, locale)}</dd>
+          <dd className="mt-2 font-heading text-[2rem] leading-tight tabular-nums sm:text-[2.75rem]">{formatPrice(quote.totalPrice, locale, currency)}</dd>
         </div>
       </dl>
       <hr className="rule-gold" />
@@ -43,7 +45,7 @@ export function QuoteSummary({ quote }: { quote: Priced }) {
                 <span className="ms-2 text-xs text-muted-foreground">{formatMinutes(l.minutes, locale)}</span>
               </span>
               <span aria-hidden className="leader" />
-              <span className="shrink-0 font-heading text-lg tabular-nums">{formatPrice(l.price, locale)}</span>
+              <span className="shrink-0 font-heading text-lg tabular-nums">{formatPrice(l.price, locale, currency)}</span>
             </div>
             {l.averageTime && <p className="mt-0.5 text-xs text-muted-foreground">{t(AVERAGE_TIME_LABEL)}</p>}
           </li>

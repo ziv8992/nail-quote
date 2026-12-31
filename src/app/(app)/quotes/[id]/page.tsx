@@ -6,6 +6,8 @@ import { QuoteView } from "@/components/quote-view";
 import { SIGNED_URL_SECONDS } from "@/lib/history";
 import { formatDate } from "@/lib/i18n";
 import { getT } from "@/lib/locale";
+import { getCurrency } from "@/lib/profile";
+import { CurrencyProvider } from "@/components/currency-provider";
 import { treatmentName } from "@/lib/items";
 import { formatMinutes, formatPrice, roundUpTo5, type Priced } from "@/lib/pricing";
 import { createClient, getUserId } from "@/lib/supabase/server";
@@ -52,9 +54,11 @@ async function QuoteDetail({ id }: { id: string }) {
   const estimated = roundUpTo5(q.estimated_minutes!);
   const saved = q.breakdown as Priced | null;
   const breakdown = saved ? { ...saved, totalMinutes: roundUpTo5(saved.totalMinutes) } : null;
+  const currency = await getCurrency();
   const treatment = t(treatmentName((q.corrected as { treatment?: string } | null)?.treatment));
 
   return (
+    <CurrencyProvider currency={currency}>
     <div className="mt-4 space-y-12">
       {breakdown ? (
         <QuoteView quote={breakdown} imageUrl={signed?.signedUrl} title={treatment} subtitle={formatDate(q.created_at, locale)}>
@@ -75,7 +79,7 @@ async function QuoteDetail({ id }: { id: string }) {
             </div>
             <div className="border-s border-border">
               <dt className="eyebrow">{t("מחיר מומלץ")}</dt>
-              <dd className="mt-2 font-heading text-3xl tabular-nums">{formatPrice(Number(q.price), locale)}</dd>
+              <dd className="mt-2 font-heading text-3xl tabular-nums">{formatPrice(Number(q.price), locale, currency)}</dd>
             </div>
           </dl>
           <hr className="rule-gold" />
@@ -85,5 +89,6 @@ async function QuoteDetail({ id }: { id: string }) {
         </>
       )}
     </div>
+    </CurrencyProvider>
   );
 }

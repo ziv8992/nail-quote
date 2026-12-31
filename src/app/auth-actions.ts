@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { getT } from "@/lib/locale";
+import { getLocale, getT } from "@/lib/locale";
 import { createClient } from "@/lib/supabase/server";
 
 export type AuthState = { error?: string } | undefined;
@@ -23,7 +23,8 @@ export async function signUp(_prev: AuthState, formData: FormData): Promise<Auth
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { full_name: fullName } },
+    // Starting currency by the signup language (she can change it in her price list): Hebrew ILS, English USD.
+    options: { data: { full_name: fullName, currency: (await getLocale()) === "en" ? "USD" : "ILS" } },
   });
 
   if (error) {

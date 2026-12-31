@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { CURRENCIES, type Currency } from "@/lib/pricing";
 import { createClient, getUserId } from "@/lib/supabase/server";
 
 export type SaveState = { ok?: boolean; error?: string } | undefined;
@@ -12,6 +13,19 @@ function parseNumber(raw: FormDataEntryValue | null): number | null {
   if (s === "") return null;
   const n = Number(s);
   return Number.isFinite(n) && n >= 0 ? n : NaN;
+}
+
+/** Her currency. Only the symbol: prices stay exactly as she entered them. */
+export async function saveCurrency(currency: string): Promise<{ error?: string }> {
+  const userId = await getUserId();
+  if (!userId) return { error: "צריך להתחבר מחדש." };
+  if (!CURRENCIES.includes(currency as Currency)) return { error: "המטבע לא נשמר. נסי שוב." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("profiles").update({ currency }).eq("id", userId);
+  if (error) return { error: "המטבע לא נשמר. נסי שוב." };
+  revalidatePath("/price-list");
+  revalidatePath("/quotes");
+  return {};
 }
 
 export async function savePriceList(_prev: SaveState, formData: FormData): Promise<SaveState> {

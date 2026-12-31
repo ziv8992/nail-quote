@@ -7,6 +7,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { SIGNED_URL_SECONDS } from "@/lib/history";
 import { formatDate } from "@/lib/i18n";
 import { getT } from "@/lib/locale";
+import { getCurrency } from "@/lib/profile";
 import { treatmentName } from "@/lib/items";
 import { loadTimeSuggestions } from "@/lib/pace";
 import { PaceSuggestion } from "./pace-suggestion";
@@ -34,6 +35,7 @@ async function QuoteList() {
   const userId = await getUserId();
   if (!userId) redirect("/login");
   const { locale, t } = await getT();
+  const currency = await getCurrency();
 
   const supabase = await createClient();
   // Only quotes she confirmed and that were calculated.
@@ -97,7 +99,7 @@ async function QuoteList() {
                   <p className="text-sm text-muted-foreground">{treatment}</p>
                 </div>
                 <div className="shrink-0 text-end">
-                  <p className="font-heading text-xl tabular-nums">{formatPrice(Number(q.price), locale)}</p>
+                  <p className="font-heading text-xl tabular-nums">{formatPrice(Number(q.price), locale, currency)}</p>
                   <p className="text-sm text-muted-foreground">{formatMinutes(roundUpTo5(q.estimated_minutes!), locale)}</p>
                 </div>
               </Link>
