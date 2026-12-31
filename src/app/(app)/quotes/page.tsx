@@ -8,6 +8,8 @@ import { SIGNED_URL_SECONDS } from "@/lib/history";
 import { formatDate } from "@/lib/i18n";
 import { getT } from "@/lib/locale";
 import { treatmentName } from "@/lib/items";
+import { loadTimeSuggestions } from "@/lib/pace";
+import { PaceSuggestion } from "./pace-suggestion";
 import { averageDeviation, deviationSummary, formatMinutes, formatPrice, roundUpTo5 } from "@/lib/pricing";
 import { createClient, getUserId } from "@/lib/supabase/server";
 
@@ -61,6 +63,7 @@ async function QuoteList() {
   const urlByPath = new Map((signed ?? []).filter((s) => s.signedUrl).map((s) => [s.path, s.signedUrl]));
 
   // Compared with the rounded estimate she gave the client (also for quotes saved before rounding).
+  const pace = await loadTimeSuggestions(supabase);
   const avg = averageDeviation(quotes.map((q) => ({ estimated_minutes: roundUpTo5(q.estimated_minutes!), actual_minutes: q.actual_minutes })));
 
   return (
@@ -70,6 +73,7 @@ async function QuoteList() {
           <hr className="rule-gold" />
           <p className="py-5 text-center font-heading text-xl">{deviationSummary(avg, locale)}</p>
           <hr className="rule-gold" />
+          {pace && <PaceSuggestion ratio={pace.ratio} count={pace.count} items={pace.items} dismissKey={pace.key} />}
         </div>
       ) : (
         <p className="mt-2 text-center text-muted-foreground">{t("כל מה ששלחת ללקוחות")}</p>

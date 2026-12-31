@@ -113,6 +113,57 @@ export function deviationSummary(avg: number, locale: Locale = "he"): string {
 }
 
 /**
+ * Her pace against her price list: total actual minutes ÷ total estimated (rounded) minutes, over every quote
+ * with an actual time. 1.2 = 20% slower than the price list. Null until there are MIN_FOR_AVERAGE such quotes.
+ */
+export function paceRatio(quotes: { estimated_minutes: number; actual_minutes: number | null }[]): { ratio: number; count: number } | null {
+  const done = quotes.filter((q) => q.actual_minutes != null && q.estimated_minutes > 0);
+  if (done.length < MIN_FOR_AVERAGE) return null;
+  const actual = done.reduce((s, q) => s + q.actual_minutes!, 0);
+  const estimated = done.reduce((s, q) => s + roundUpTo5(q.estimated_minutes), 0);
+  return { ratio: actual / estimated, count: done.length };
+}
+
+/** Smallest change (minutes) worth suggesting for one price-list row. */
+export const MIN_TIME_CHANGE = 5;
+
+export type TimeSuggestion = { id: number; name: string; current: number; suggested: number };
+
+/**
+ * A suggestion only, never applied without her approval: for each component that appears in the breakdown of
+ * the quotes with an actual time and has her own minutes in the price list, current × pace ratio, rounded to
+ * the nearest 5. Listed only when it changes by MIN_TIME_CHANGE minutes or more.
+ * A component whose time in her latest timed quote differs from the price list is skipped: she changed it since
+ * (for example by accepting this suggestion), so the old quotes no longer say anything about the new time.
+ */
+export function timeSuggestions(
+  quotes: { estimated_minutes: number; actual_minutes: number | null; breakdown: unknown }[], // newest first
+  priceList: { id: number; name_he: string; minutes: number | null; not_offered: boolean | null }[],
+): { ratio: number; count: number; items: TimeSuggestion[] } | null {
+  const done = quotes.filter((q) => q.actual_minutes != null);
+  const pace = paceRatio(done);
+  if (!pace) return null;
+  // Per-unit minutes each component had in the latest timed quote that used it (quotes come newest first).
+  const lastUsed = new Map<string, number>();
+  for (const q of done) {
+    for (const l of (q.breakdown as Priced | null)?.lines ?? []) {
+      if (!lastUsed.has(l.name) && l.count > 0) lastUsed.set(l.name, l.averageTime ? NaN : l.minutes / l.count);
+    }
+  }
+  const items = priceList
+    .filter((r) => r.minutes != null && !r.not_offered && lastUsed.get(r.name_he) === r.minutes)
+    .map((r) => ({ id: r.id, name: r.name_he, current: r.minutes!, suggested: Math.max(5, Math.round((r.minutes! * pace.ratio) / 5) * 5) }))
+    .filter((s) => Math.abs(s.suggested - s.current) >= MIN_TIME_CHANGE);
+  return { ...pace, items };
+}
+
+/** "לפי 4 התורים האחרונים את עובדת בערך 15% לאט יותר מהמחירון". */
+export function paceSummary(ratio: number, count: number, locale: Locale = "he"): string {
+  const percent = Math.round(Math.abs(ratio - 1) * 100);
+  return tr(locale, ratio > 1 ? "לפי {count} התורים האחרונים את עובדת בערך {percent}% לאט יותר מהמחירון" : "לפי {count} התורים האחרונים את עובדת בערך {percent}% מהר יותר מהמחירון", { count, percent });
+}
+
+/**
  * The estimated total, rounded up to the next 5 minutes (71 → 75, 47 → 50, 80 stays 80). Used for the total
  * on the quote screen, in the client message, the calendar link and history. Safe to apply twice, so
  * history also rounds quotes saved before rounding existed.

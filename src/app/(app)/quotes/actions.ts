@@ -3,7 +3,9 @@
 import { DetectionError, detectComponents, GEMINI_MODEL } from "@/lib/gemini";
 import { ART_LEVELS, BASE_KEYS, DETECTABLE, INCLUDED_IN_BASE, STANDALONE, type DetectedItem } from "@/lib/items";
 import { averageMinutes, calculateQuote, type PriceItem, type Priced } from "@/lib/pricing";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { loadTimeSuggestions } from "@/lib/pace";
 import { createClient, getUserId } from "@/lib/supabase/server";
 
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -227,6 +229,29 @@ export async function saveActualMinutes(quoteId: number, minutes: number): Promi
     .not("estimated_minutes", "is", null)
     .select("id");
   if (error || !data?.length) return { ok: false, error: "השמירה לא הצליחה. נסי שוב." };
+  // The average and the time suggestion in "ההצעות שלי" are recalculated.
+  revalidatePath("/quotes");
+  return { ok: true };
+}
+
+/**
+ * "לעדכן את המחירון": only after she approves. Recalculates the suggestion here (nothing from the browser is
+ * trusted) and writes only the minutes of the listed components she saw, never a price.
+ */
+export async function applyTimeSuggestions(ids: number[]): Promise<{ ok: true } | { ok: false; error: string }> {
+  const userId = await getUserId();
+  if (!userId) return { ok: false, error: "צריך להתחבר מחדש." };
+  const supabase = await createClient();
+  const current = await loadTimeSuggestions(supabase);
+  const wanted = new Set(ids);
+  const rows = (current?.items ?? []).filter((s) => wanted.has(s.id));
+  if (!rows.length) return { ok: false, error: "ההמלצה השתנתה. רענני את הדף." };
+  const results = await Promise.all(
+    rows.map((s) => supabase.from("price_list").update({ minutes: s.suggested }).eq("id", s.id).select("id")),
+  );
+  if (results.some((r) => r.error || r.data?.length !== 1)) return { ok: false, error: "המחירון לא עודכן. נסי שוב." };
+  revalidatePath("/quotes");
+  revalidatePath("/price-list");
   return { ok: true };
 }
 

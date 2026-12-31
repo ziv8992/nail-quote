@@ -192,6 +192,15 @@ const EN: Record<string, string> = {
   "בממוצע את מסיימת בזמן המשוער": "On average you finish on the estimated time",
   "בממוצע את מסיימת {time} אחרי ההערכה": "On average you finish {time} after the estimate",
   "בממוצע את מסיימת {time} לפני ההערכה": "On average you finish {time} before the estimate",
+  "המלצה": "Suggestion",
+  "לפי {count} התורים האחרונים את עובדת בערך {percent}% לאט יותר מהמחירון": "Over your last {count} appointments you work about {percent}% slower than your price list",
+  "לפי {count} התורים האחרונים את עובדת בערך {percent}% מהר יותר מהמחירון": "Over your last {count} appointments you work about {percent}% faster than your price list",
+  "מוצע:": "suggested:",
+  "לעדכן את המחירון": "Update my price list",
+  "לא עכשיו": "Not now",
+  "המחירון עודכן": "Price list updated",
+  "ההמלצה השתנתה. רענני את הדף.": "The suggestion changed. Refresh the page.",
+  "המחירון לא עודכן. נסי שוב.": "The price list wasn't updated. Try again.",
 
   // Treatments, build lengths, art levels
   "לק ג'ל": "Gel polish",
