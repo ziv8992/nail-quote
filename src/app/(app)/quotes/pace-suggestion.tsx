@@ -46,6 +46,7 @@ export function PaceSuggestion({ ratio, count, items, dismissKey }: { ratio: num
     <section aria-labelledby="pace-title" className="mt-6 bg-beige px-5 py-5 text-center">
       <p id="pace-title" className="eyebrow">{t("המלצה")}</p>
       <p className="mt-2">{paceSummary(ratio, count, locale)}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{t("החישוב לפי הזמן הכולל של התורים – אותה תוספת יחסית לכל רכיב")}</p>
       <ul className="mx-auto mt-4 max-w-sm space-y-2 text-sm">
         {items.map((s) => (
           <li key={s.id} className="flex items-baseline gap-2">

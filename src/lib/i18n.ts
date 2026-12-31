@@ -196,6 +196,7 @@ const EN: Record<string, string> = {
   "לפי {count} התורים האחרונים את עובדת בערך {percent}% לאט יותר מהמחירון": "Over your last {count} appointments you work about {percent}% slower than your price list",
   "לפי {count} התורים האחרונים את עובדת בערך {percent}% מהר יותר מהמחירון": "Over your last {count} appointments you work about {percent}% faster than your price list",
   "מוצע:": "suggested:",
+  "החישוב לפי הזמן הכולל של התורים – אותה תוספת יחסית לכל רכיב": "Based on the total time of your appointments – the same relative change for every component",
   "לעדכן את המחירון": "Update my price list",
   "לא עכשיו": "Not now",
   "המחירון עודכן": "Price list updated",
